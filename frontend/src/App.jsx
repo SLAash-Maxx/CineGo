@@ -8,6 +8,7 @@ import AdminLayout from "./layouts/AdminLayout";
 import CustomerLayout from "./layouts/CustomerLayout";
 import Placeholder from "./components/Placeholder";
 import UITest from "./components/UITest";
+import ConnectionTest from "./components/ConnectionTest";
 
 function App() {
     return (
@@ -70,6 +71,8 @@ function App() {
                 <Route path="/admin" element={<AdminLayout />}>
                     
                     <Route path="ui-test" element={<UITest />} />
+                    <Route path="connection-test" element={<ConnectionTest />} />
+
 
                     <Route index element={
                         <Placeholder title="Dashboard"

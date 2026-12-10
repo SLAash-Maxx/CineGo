@@ -12,11 +12,11 @@ const server = http.createServer(app);
 const CLIENT_URL =
     process.env.CLIENT_URL || "http://localhost:5173";
 
-// Middleware
+
 app.use(cors({ origin: CLIENT_URL }));
 app.use(express.json());
 
-// Socket.IO configuration
+
 const io = new Server(server, {
     cors: {
         origin: CLIENT_URL,
@@ -27,7 +27,6 @@ const io = new Server(server, {
 
 app.set("io", io);
 
-// Socket connection
 io.on("connection", (socket) => {
     console.log("Client connected:", socket.id);
 
@@ -36,14 +35,21 @@ io.on("connection", (socket) => {
     });
 });
 
-// Test API
+
 app.get("/", (req, res) => {
     res.json({
         message: "CineGo Backend is running"
     });
 });
 
-// Start server
+app.get("/api/health", (req, res) => {
+    res.status(200).json({
+        success: true,
+        message: "CineGo API is running"
+    });
+});
+
+
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
