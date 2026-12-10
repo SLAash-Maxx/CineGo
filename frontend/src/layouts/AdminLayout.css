@@ -1,0 +1,101 @@
+.admin-layout {
+    display: flex;
+    min-height: 100vh;
+    background: var(--background);
+}
+
+.admin-sidebar {
+    width: var(--sidebar-width);
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    overflow-y: auto;
+}
+
+.admin-brand {
+    padding: 28px 24px;
+}
+
+.admin-brand h1 {
+    color: var(--primary);
+    font-size: 30px;
+    margin: 0;
+}
+
+.admin-brand span {
+    color: var(--text-secondary);
+    font-size: 11px;
+    letter-spacing: 2px;
+}
+
+.admin-navigation {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+}
+
+.admin-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    transition: background 0.2s, color 0.2s;
+}
+
+.admin-link:hover {
+    background: var(--border);
+    color: var(--text);
+}
+
+.admin-link.active {
+    background: var(--primary);
+    color: white;
+}
+
+.admin-main {
+    flex: 1;
+    min-width: 0;
+    margin-left: var(--sidebar-width);
+}
+
+.admin-header {
+    height: 75px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 28px;
+}
+
+.admin-header h2 {
+    font-size: 20px;
+    margin: 0;
+}
+
+.admin-profile {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.admin-avatar {
+    width: 38px;
+    height: 38px;
+    background: var(--primary);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+}
+
+.admin-content {
+    padding: 28px;
+}

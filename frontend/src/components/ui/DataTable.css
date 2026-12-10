@@ -1,0 +1,37 @@
+.cg-table-container {
+    width: 100%;
+    overflow-x: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.cg-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.cg-table th,
+.cg-table td {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+}
+
+.cg-table th {
+    background: var(--background);
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.cg-table td {
+    font-size: 14px;
+}
+
+.cg-table tbody tr:hover {
+    background: #1D202A;
+}
+
+.cg-table tbody tr:last-child td {
+    border-bottom: none;
+}

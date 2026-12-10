@@ -1,0 +1,59 @@
+.cg-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 20px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    transition: 0.2s;
+}
+
+.cg-button-primary {
+    background: var(--primary);
+    color: white;
+}
+
+.cg-button-primary:hover {
+    background: var(--primary-hover);
+}
+
+.cg-button-secondary {
+    background: var(--border);
+    color: var(--text);
+}
+
+.cg-button-secondary:hover {
+    background: #3B4050;
+}
+
+.cg-button-danger {
+    background: #B91C1C;
+    color: white;
+}
+
+.cg-button-danger:hover {
+    background: #991B1B;
+}
+
+.cg-button-outline {
+    background: transparent;
+    border-color: var(--text-secondary);
+    color: var(--text);
+}
+
+.cg-button-outline:hover {
+    background: var(--surface);
+}
+
+.cg-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.cg-button:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 3px;
+}

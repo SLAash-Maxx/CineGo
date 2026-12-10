@@ -1,0 +1,66 @@
+.customer-layout {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.customer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 20px 5%;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+
+.customer-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--primary);
+    font-size: 28px;
+    font-weight: bold;
+}
+
+.customer-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+}
+
+.customer-nav a {
+    color: var(--text-secondary);
+    transition: color 0.2s;
+}
+
+.customer-nav a:hover,
+.customer-nav a.active {
+    color: var(--primary);
+}
+
+.login-button {
+    background: var(--primary);
+    color: white;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-weight: bold;
+}
+
+.login-button:hover {
+    background: var(--primary-hover);
+}
+
+.customer-content {
+    flex: 1;
+    padding: 30px 5%;
+}
+
+.customer-footer {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 20px;
+    text-align: center;
+    color: var(--text-secondary);
+}

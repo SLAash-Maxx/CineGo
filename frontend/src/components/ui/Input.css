@@ -1,0 +1,38 @@
+.cg-input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.cg-input-group label {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.cg-input {
+    width: 100%;
+    padding: 12px 14px;
+    background: var(--background);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    outline: none;
+}
+
+.cg-input:focus {
+    border-color: var(--primary);
+}
+
+.cg-input::placeholder {
+    color: var(--text-secondary);
+}
+
+.cg-input[aria-invalid="true"] {
+    border-color: var(--danger);
+}
+
+.cg-input-error {
+    color: var(--danger);
+    font-size: 12px;
+}
