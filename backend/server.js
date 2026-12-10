@@ -1,0 +1,64 @@
+const express = require("express");
+const cors = require("cors");
+const http = require("http");
+const { Server } = require("socket.io");
+require("dotenv").config();
+
+const connectDB = require("./config/db");
+
+const app = express();
+const server = http.createServer(app);
+
+const CLIENT_URL =
+    process.env.CLIENT_URL || "http://localhost:5173";
+
+// Middleware
+app.use(cors({ origin: CLIENT_URL }));
+app.use(express.json());
+
+// Socket.IO configuration
+const io = new Server(server, {
+    cors: {
+        origin: CLIENT_URL,
+        methods: ["GET", "POST"]
+    },
+    transports: ["websocket"]
+});
+
+app.set("io", io);
+
+// Socket connection
+io.on("connection", (socket) => {
+    console.log("Client connected:", socket.id);
+
+    socket.on("disconnect", () => {
+        console.log("Client disconnected:", socket.id);
+    });
+});
+
+// Test API
+app.get("/", (req, res) => {
+    res.json({
+        message: "CineGo Backend is running"
+    });
+});
+
+// Start server
+const PORT = process.env.PORT || 5000;
+
+const startServer = async () => {
+    try {
+        await connectDB();
+
+        server.listen(PORT, () => {
+            console.log(
+                `CineGo server running on port ${PORT}`
+            );
+        });
+    } catch (error) {
+        console.error("Startup failed:", error.message);
+        process.exit(1);
+    }
+};
+
+startServer();
