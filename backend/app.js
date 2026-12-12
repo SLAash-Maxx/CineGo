@@ -1,3 +1,5 @@
+const seatRoutes = require("./routes/seatRoutes");
+
 const express = require("express");
 const cors = require("cors");
 
@@ -8,6 +10,8 @@ const CLIENT_URL =
 
 app.use(cors({ origin: CLIENT_URL }));
 app.use(express.json());
+
+app.use("/api/seats", seatRoutes);
 
 app.get("/", (req, res) => {
     res.json({
