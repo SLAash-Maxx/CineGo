@@ -200,3 +200,10 @@ be sent to authorized users or admins.
 12. Register specific routes before dynamic ID routes.
 13. Release expired seat holds safely.
 14. Prevent deletion of referenced records.
+
+## Auth Decisions (Member 1)
+- Token: JWT, expires in 1 day, sent as `Authorization: Bearer <token>`
+- Roles: customer, admin (public registration is always customer)
+- req.user: { id, role }
+- Middleware: requireAuth, requireRole("admin")
+- Logout: client deletes the token
