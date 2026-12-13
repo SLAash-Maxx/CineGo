@@ -22,4 +22,7 @@ app.get("/api/health", (req, res) => {
     });
 });
 
+app.use("/api/auth", require("./routes/authRoutes"));
+app.use(require("./middleware/errorHandler"));
+
 module.exports = app;
