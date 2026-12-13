@@ -1,0 +1,76 @@
+const mongoose = require("mongoose");
+const { randomUUID } = require("node:crypto");
+
+const bookingSchema = new mongoose.Schema(
+    {
+        bookingReference: {
+            type: String,
+            required: true,
+            unique: true,
+            immutable: true,
+            default: () => `CG-${randomUUID().toUpperCase()}`
+        },
+
+        userId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            required: true
+        },
+
+        showtimeId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Showtime",
+            required: true
+        },
+
+        seatIds: {
+            type: [{
+                type: mongoose.Schema.Types.ObjectId,
+                ref: "Seat",
+                required: true
+            }],
+            required: true,
+            validate: {
+                validator: function (seats) {
+                    return Array.isArray(seats) &&
+                        seats.length > 0 &&
+                        seats.every(seat => seat != null) &&
+                        new Set(seats.map(String)).size === seats.length;
+                },
+                message: "Select at least one seat without duplicates"
+            }
+        },
+
+        totalAmount: {
+            type: Number,
+            required: true,
+            min: 0,
+            validate: {
+                validator: Number.isFinite,
+                message: "Total amount must be a finite number"
+            }
+        },
+
+        paymentStatus: {
+            type: String,
+            enum: ["pending", "paid", "failed", "refunded"],
+            default: "pending",
+            required: true
+        },
+
+        bookingStatus: {
+            type: String,
+            enum: ["pending", "confirmed", "cancelled"],
+            default: "pending",
+            required: true
+        }
+    },
+    {
+        timestamps: true
+    }
+);
+
+bookingSchema.index({ userId: 1, createdAt: -1 });
+bookingSchema.index({ showtimeId: 1, bookingStatus: 1 });
+
+module.exports = mongoose.model("Booking", bookingSchema);
