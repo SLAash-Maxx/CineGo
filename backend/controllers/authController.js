@@ -1,3 +1,4 @@
+const jwt = require("jsonwebtoken");
 const bcrypt = require("bcrypt");
 const User = require("../models/User");
 const { ok, fail } = require("../utils/http");
@@ -15,4 +16,17 @@ const register = async (req, res) => {
     return ok(res, { user }, "Account created", 201);
 };
 
-module.exports = { register };
+const login = async (req, res) => {
+    const { email, password } = req.body ?? {};
+    if (!isText(email) || !isText(password)) return fail(res, 400, "Email and password are required");
+
+    const user = await User.findOne({ email: email.trim().toLowerCase() }).select("+passwordHash");
+    const valid = user && (await bcrypt.compare(password, user.passwordHash));
+
+    if (!valid || user.status !== "active") return fail(res, 401, "Invalid email or password");
+
+    const token = jwt.sign({ sub: user.id }, process.env.JWT_SECRET, { expiresIn: "1d" });
+    return ok(res, { token, user }, "Logged in");
+};
+
+module.exports = { register, login };
