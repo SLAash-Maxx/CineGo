@@ -1,0 +1,34 @@
+const express = require("express");
+
+const {
+    createBookingController
+} = require("../controllers/bookingController");
+
+const createBookingRoutes = ({
+    bookingService,
+    authenticate
+}) => {
+    if (typeof authenticate !== "function") {
+        throw new TypeError(
+            "Authentication middleware is required"
+        );
+    }
+
+    const router = express.Router();
+
+    const controller = createBookingController(
+        bookingService
+    );
+
+    router.post(
+        "/",
+        authenticate,
+        controller.createBooking
+    );
+
+    return router;
+};
+
+module.exports = {
+    createBookingRoutes
+};
