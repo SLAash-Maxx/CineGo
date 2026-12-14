@@ -2,6 +2,18 @@ const mongoose = require("mongoose");
 
 const validateBooking = (data = {}) => {
     const errors = [];
+
+    if (
+        !data ||
+        typeof data !== "object" ||
+        Array.isArray(data)
+    ) {
+        return {
+            isValid: false,
+            errors: ["Invalid booking request"]
+        };
+    }
+
     const { showtimeId, seatIds } = data;
 
     if (!mongoose.isObjectIdOrHexString(showtimeId)) {

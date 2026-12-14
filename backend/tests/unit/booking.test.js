@@ -53,4 +53,40 @@ describe("Booking Validation", function () {
 
         assert.equal(result.isValid, false);
     });
+
+    it("should reject a null booking request", () => {
+    const result = validateBooking(null);
+
+    assert.equal(result.isValid, false);
+    });
+
+    it("should reject an array booking request", () => {
+        const result = validateBooking([]);
+
+        assert.equal(result.isValid, false);
+    });
+
+    it("should reject a string booking request", () => {
+        const result = validateBooking("invalid");
+
+        assert.equal(result.isValid, false);
+    });
+
+    it("should reject an empty booking request", () => {
+        const result = validateBooking({});
+
+        assert.equal(result.isValid, false);
+    });
+
+    it("should reject duplicate seat IDs with different cases", () => {
+        const showtimeId = new mongoose.Types.ObjectId().toString();
+        const seatId = "507f1f77bcf86cd799439011";
+
+        const result = validateBooking({
+            showtimeId,
+            seatIds: [seatId, seatId.toUpperCase()]
+        });
+
+        assert.equal(result.isValid, false);
+    });
 });
