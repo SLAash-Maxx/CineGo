@@ -1,0 +1,200 @@
+const assert = require("node:assert/strict");
+const mongoose = require("mongoose");
+const express = require("express");
+const request = require("supertest");
+
+const Seat = require("../../models/Seat");
+const SeatReservation = require("../../models/SeatReservation");
+
+const {
+    createSeat,
+    getSeatById,
+    getSeatsByHall,
+    updateSeat,
+    deleteSeat
+} = require("../../controllers/seatController");
+
+const app = express();
+
+app.use(express.json());
+
+// Test-only routes
+app.get("/seats/hall/:hallId", getSeatsByHall);
+app.get("/seats/:id", getSeatById);
+app.post("/seats", createSeat);
+app.put("/seats/:id", updateSeat);
+app.delete("/seats/:id", deleteSeat);
+
+const describeDatabase =
+    process.env.RUN_SEAT_DB_TESTS === "1"
+        ? describe
+        : describe.skip;
+
+describeDatabase("Seat CRUD Database Testing", function () {
+    this.timeout(15000);
+
+    const databaseName =
+        "cinego_test_" + new mongoose.Types.ObjectId();
+
+    const hallId = new mongoose.Types.ObjectId();
+
+    function validSeat() {
+        return {
+            hallId: hallId.toString(),
+            row: "A",
+            seatNumber: 1,
+            seatType: "standard",
+            status: "active"
+        };
+    }
+
+    before(async function () {
+        if (mongoose.connection.readyState !== 0) {
+            throw new Error("Existing database connection detected");
+        }
+
+        await mongoose.connect(
+            `mongodb://127.0.0.1:27017/${databaseName}`,
+            { serverSelectionTimeoutMS: 5000 }
+        );
+
+        assert.equal(mongoose.connection.name, databaseName);
+
+        await Seat.init();
+        await SeatReservation.init();
+    });
+
+    beforeEach(async function () {
+        assert.equal(mongoose.connection.name, databaseName);
+
+        await SeatReservation.deleteMany({});
+        await mongoose.connection.collection("bookings").deleteMany({});
+        await Seat.deleteMany({});
+    });
+
+    after(async function () {
+        if (
+            mongoose.connection.readyState === 1 &&
+            mongoose.connection.name === databaseName
+        ) {
+            try {
+                await mongoose.connection.dropDatabase();
+            } finally {
+                await mongoose.disconnect();
+            }
+        }
+    });
+
+    it("should create a new seat", async () => {
+        const response = await request(app)
+            .post("/seats")
+            .send(validSeat());
+
+        assert.equal(response.status, 201);
+        assert.equal(response.body.success, true);
+        assert.equal(response.body.data.row, "A");
+        assert.equal(await Seat.countDocuments(), 1);
+    });
+
+    it("should retrieve a seat by ID", async () => {
+        const seat = await Seat.create(validSeat());
+
+        const response = await request(app)
+            .get(`/seats/${seat._id}`);
+
+        assert.equal(response.status, 200);
+        assert.equal(response.body.data._id, seat._id.toString());
+    });
+
+    it("should retrieve seats by hall", async () => {
+        await Seat.create(validSeat());
+
+        const response = await request(app)
+            .get(`/seats/hall/${hallId}`);
+
+        assert.equal(response.status, 200);
+        assert.equal(response.body.data.length, 1);
+    });
+
+    it("should update a seat to premium", async () => {
+        const seat = await Seat.create(validSeat());
+
+        const response = await request(app)
+            .put(`/seats/${seat._id}`)
+            .send({ seatType: "premium" });
+
+        assert.equal(response.status, 200);
+
+        const updatedSeat = await Seat.findById(seat._id);
+
+        assert.equal(updatedSeat.seatType, "premium");
+    });
+
+    it("should mark a seat as unavailable", async () => {
+        const seat = await Seat.create(validSeat());
+
+        const response = await request(app)
+            .put(`/seats/${seat._id}`)
+            .send({ status: "unavailable" });
+
+        assert.equal(response.status, 200);
+
+        const updatedSeat = await Seat.findById(seat._id);
+
+        assert.equal(updatedSeat.status, "unavailable");
+    });
+
+    it("should prevent duplicate seats", async () => {
+        await Seat.create(validSeat());
+
+        const response = await request(app)
+            .post("/seats")
+            .send(validSeat());
+
+        assert.equal(response.status, 409);
+        assert.equal(await Seat.countDocuments(), 1);
+    });
+
+    it("should prevent deletion of reserved seats", async () => {
+        const seat = await Seat.create(validSeat());
+
+        await SeatReservation.create({
+            showtimeId: new mongoose.Types.ObjectId(),
+            seatId: seat._id,
+            userId: new mongoose.Types.ObjectId(),
+            status: "held",
+            expiresAt: new Date(Date.now() + 300000)
+        });
+
+        const response = await request(app)
+            .delete(`/seats/${seat._id}`);
+
+        assert.equal(response.status, 409);
+        assert.ok(await Seat.exists({ _id: seat._id }));
+    });
+
+    it("should protect seats linked to booking history", async () => {
+        const seat = await Seat.create(validSeat());
+
+        await mongoose.connection.collection("bookings").insertOne({
+            seatIds: [seat._id],
+            bookingStatus: "confirmed"
+        });
+
+        const response = await request(app)
+            .delete(`/seats/${seat._id}`);
+
+        assert.equal(response.status, 409);
+        assert.ok(await Seat.exists({ _id: seat._id }));
+    });
+
+    it("should delete an unused seat", async () => {
+        const seat = await Seat.create(validSeat());
+
+        const response = await request(app)
+            .delete(`/seats/${seat._id}`);
+
+        assert.equal(response.status, 200);
+        assert.equal(await Seat.findById(seat._id), null);
+    });
+});
