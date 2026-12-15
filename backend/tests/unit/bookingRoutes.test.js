@@ -77,3 +77,69 @@ describe("Booking Routes", function () {
         );
     });
 });
+
+describe("Booking Retrieval Routes", function () {
+
+    const authenticate = (req, res, next) => next();
+
+    const router = createBookingRoutes({
+        bookingService: {},
+        authenticate
+    });
+
+    it("should register GET /my route", function () {
+        const route = router.stack.find(
+            (layer) =>
+                layer.route?.path === "/my" &&
+                layer.route.methods.get
+        );
+
+        assert.ok(route);
+    });
+
+    it("should register GET /:id route", function () {
+        const route = router.stack.find(
+            (layer) =>
+                layer.route?.path === "/:id" &&
+                layer.route.methods.get
+        );
+
+        assert.ok(route);
+    });
+
+    it("should register /my before /:id", function () {
+        const myIndex = router.stack.findIndex(
+            (layer) => layer.route?.path === "/my"
+        );
+
+        const idIndex = router.stack.findIndex(
+            (layer) => layer.route?.path === "/:id"
+        );
+
+        assert.ok(myIndex >= 0);
+        assert.ok(idIndex >= 0);
+        assert.ok(myIndex < idIndex);
+    });
+
+    it("should require authentication for booking history", function () {
+        const route = router.stack.find(
+            (layer) => layer.route?.path === "/my"
+        );
+
+        assert.equal(
+            route.route.stack[0].handle,
+            authenticate
+        );
+    });
+
+    it("should require authentication for booking details", function () {
+        const route = router.stack.find(
+            (layer) => layer.route?.path === "/:id"
+        );
+
+        assert.equal(
+            route.route.stack[0].handle,
+            authenticate
+        );
+    });
+});

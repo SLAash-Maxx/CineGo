@@ -20,11 +20,11 @@ const createBookingRoutes = ({
         bookingService
     );
 
-    router.post(
-        "/",
-        authenticate,
-        controller.createBooking
-    );
+    router.post( "/", authenticate, controller.createBooking);
+
+    router.get("/my", authenticate, controller.getMyBookings);
+
+    router.get("/:id", authenticate, controller.getBookingById);
 
     return router;
 };
