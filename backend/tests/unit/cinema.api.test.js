@@ -1,0 +1,192 @@
+const request = require("supertest");
+const mongoose = require("mongoose");
+const app = require("../../app");
+const Cinema = require("../../models/Cinema");
+
+describe("Cinema List, Detail & Create API Tests", function () {
+    let expect;
+    let originalFind;
+    let originalFindById;
+    let originalCreate;
+
+    before(async function () {
+        ({ expect } = await import("chai"));
+        originalFind = Cinema.find;
+        originalFindById = Cinema.findById;
+        originalCreate = Cinema.create;
+    });
+
+    afterEach(function () {
+        Cinema.find = originalFind;
+        Cinema.findById = originalFindById;
+        Cinema.create = originalCreate;
+    });
+
+    describe("GET /api/cinemas", function () {
+        it("should return HTTP 200 with a list of cinemas", async function () {
+            const sampleCinemas = [
+                {
+                    _id: new mongoose.Types.ObjectId().toString(),
+                    name: "CineGo Colombo",
+                    location: "Colombo",
+                    address: "137 Sir James Pieris Mawatha, Colombo 02",
+                    contactNumber: "+94 11 234 5678",
+                    status: "active"
+                }
+            ];
+
+            let capturedFilter = null;
+            Cinema.find = (filter) => {
+                capturedFilter = filter;
+                return {
+                    sort: async () => sampleCinemas
+                };
+            };
+
+            const response = await request(app).get("/api/cinemas");
+
+            expect(response.status).to.equal(200);
+            expect(response.body.success).to.equal(true);
+            expect(response.body.data).to.be.an("array").with.lengthOf(1);
+            expect(response.body.data[0].name).to.equal("CineGo Colombo");
+            expect(capturedFilter).to.deep.equal({});
+        });
+
+        it("should apply valid status, location, and search filters", async function () {
+            let capturedFilter = null;
+            Cinema.find = (filter) => {
+                capturedFilter = filter;
+                return {
+                    sort: async () => []
+                };
+            };
+
+            const response = await request(app)
+                .get("/api/cinemas")
+                .query({ status: "active", location: "Kandy", search: "City" });
+
+            expect(response.status).to.equal(200);
+            expect(response.body.success).to.equal(true);
+            expect(capturedFilter.status).to.equal("active");
+            expect(capturedFilter.location).to.be.instanceOf(RegExp);
+            expect(capturedFilter.$or).to.be.an("array").with.lengthOf(3);
+        });
+
+        it("should return HTTP 400 for an invalid status filter", async function () {
+            const response = await request(app)
+                .get("/api/cinemas")
+                .query({ status: "closed" });
+
+            expect(response.status).to.equal(400);
+            expect(response.body.success).to.equal(false);
+            expect(response.body.errors).to.be.an("array").with.lengthOf(1);
+            expect(response.body.errors[0].field).to.equal("status");
+        });
+    });
+
+    describe("GET /api/cinemas/:id", function () {
+        it("should return HTTP 400 for an invalid ObjectId", async function () {
+            const response = await request(app).get("/api/cinemas/not-a-valid-id");
+
+            expect(response.status).to.equal(400);
+            expect(response.body.success).to.equal(false);
+            expect(response.body.message).to.equal("Invalid cinema ID");
+        });
+
+        it("should return HTTP 404 when the cinema does not exist", async function () {
+            const missingId = new mongoose.Types.ObjectId().toString();
+            Cinema.findById = async () => null;
+
+            const response = await request(app).get(`/api/cinemas/${missingId}`);
+
+            expect(response.status).to.equal(404);
+            expect(response.body.success).to.equal(false);
+            expect(response.body.message).to.equal("Cinema not found");
+        });
+
+        it("should return HTTP 200 with the cinema when found", async function () {
+            const cinemaId = new mongoose.Types.ObjectId().toString();
+            const mockCinema = {
+                _id: cinemaId,
+                name: "CineGo Galle",
+                location: "Galle",
+                address: "12 Wakwella Road, Galle",
+                contactNumber: "091-2234567",
+                status: "active"
+            };
+            Cinema.findById = async (id) => (id === cinemaId ? mockCinema : null);
+
+            const response = await request(app).get(`/api/cinemas/${cinemaId}`);
+
+            expect(response.status).to.equal(200);
+            expect(response.body.success).to.equal(true);
+            expect(response.body.data._id).to.equal(cinemaId);
+            expect(response.body.data.name).to.equal("CineGo Galle");
+        });
+    });
+
+    describe("POST /api/cinemas", function () {
+        it("should create a cinema with allowlisted fields and return HTTP 201", async function () {
+            let createdPayload = null;
+            Cinema.create = async (payload) => {
+                createdPayload = payload;
+                return {
+                    _id: new mongoose.Types.ObjectId().toString(),
+                    status: "active",
+                    ...payload
+                };
+            };
+
+            const response = await request(app)
+                .post("/api/cinemas")
+                .send({
+                    name: "CineGo Negombo",
+                    location: "Negombo",
+                    address: "88 Lewis Place, Negombo",
+                    contactNumber: "+94 31 223 4567",
+                    isAdmin: true,
+                    unexpectedField: "ignored"
+                });
+
+            expect(response.status).to.equal(201);
+            expect(response.body.success).to.equal(true);
+            expect(response.body.data.name).to.equal("CineGo Negombo");
+            expect(createdPayload).to.not.have.property("isAdmin");
+            expect(createdPayload).to.not.have.property("unexpectedField");
+        });
+
+        it("should return HTTP 400 with field errors when required fields are missing or invalid", async function () {
+            const response = await request(app)
+                .post("/api/cinemas")
+                .send({
+                    name: "A",
+                    contactNumber: "bad-phone"
+                });
+
+            expect(response.status).to.equal(400);
+            expect(response.body.success).to.equal(false);
+            expect(response.body.message).to.equal("Validation failed");
+            expect(response.body.errors).to.be.an("array").and.not.be.empty;
+        });
+
+        it("should return HTTP 500 without leaking raw internal error messages", async function () {
+            Cinema.create = async () => {
+                throw new Error("Sensitive MongoDB connection string failure");
+            };
+
+            const response = await request(app)
+                .post("/api/cinemas")
+                .send({
+                    name: "CineGo Matara",
+                    location: "Matara",
+                    address: "20 Anagarika Dharmapala Mw, Matara",
+                    contactNumber: "041-2223344"
+                });
+
+            expect(response.status).to.equal(500);
+            expect(response.body.success).to.equal(false);
+            expect(response.body.message).to.equal("Failed to create cinema");
+            expect(JSON.stringify(response.body)).to.not.include("Sensitive");
+        });
+    });
+});
