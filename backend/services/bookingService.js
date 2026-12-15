@@ -16,7 +16,9 @@ class BookingError extends Error {
 const createBookingService = ({
     findShowtime,
     findSeats,
-    reserveAndCreateBooking
+    reserveAndCreateBooking,
+    findBookingById,
+    findBookingsByUser
 }) => {
     const createBooking = async (userId, data) => {
         if (!mongoose.isObjectIdOrHexString(userId)) {
@@ -117,7 +119,69 @@ const createBookingService = ({
         });
     };
 
-    return { createBooking };
+
+    const getBookingById = async (user, bookingId) => {
+
+    const userId = user?._id || user?.id;
+
+    if (!mongoose.isObjectIdOrHexString(userId)) {
+        throw new BookingError(
+            "Authentication required",
+            401
+        );
+    }
+
+    if (!mongoose.isObjectIdOrHexString(bookingId)) {
+        throw new BookingError(
+            "Invalid booking ID",
+            400
+        );
+    }
+
+    const booking = await findBookingById(bookingId);
+
+    if (!booking) {
+        throw new BookingError(
+            "Booking not found",
+            404
+        );
+    }
+
+    const isOwner =
+        String(booking.userId).toLowerCase() ===
+        String(userId).toLowerCase();
+
+    const isAdmin = user.role === "admin";
+
+    if (!isOwner && !isAdmin) {
+        throw new BookingError(
+            "Access denied",
+            403
+        );
+    }
+
+    return booking;
+    
+    };
+
+    const getMyBookings = async (userId) => {
+
+        if (!mongoose.isObjectIdOrHexString(userId)) {
+            throw new BookingError(
+                "Authentication required",
+                401
+            );
+        }
+
+        return findBookingsByUser(userId);
+    };
+
+    return {
+        createBooking,
+        getBookingById,
+        getMyBookings
+    };
+
 };
 
 module.exports = {
