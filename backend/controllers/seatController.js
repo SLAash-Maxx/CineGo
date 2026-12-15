@@ -19,11 +19,23 @@ const getSeatsByHall = async (req, res) => {
             .sort({ row: 1, seatNumber: 1 })
             .lean();
 
+        const capacity = seats.filter(
+            (seat) => seat.status === "active"
+        ).length;
+
+        const unavailableSeats = seats.filter(
+            (seat) => seat.status === "unavailable"
+        ).length;
+
         return res.status(200).json({
             success: true,
             message: "Seats retrieved successfully",
-            data: seats
+            data: seats,
+            capacity,
+            totalSeats: seats.length,
+            unavailableSeats
         });
+
     } catch (error) {
         return res.status(500).json({
             success: false,
@@ -60,6 +72,31 @@ const createSeat = async (req, res) => {
             return res.status(400).json({
                 success: false,
                 message: "Invalid row or seat number",
+                errors: []
+            });
+        }
+
+        // Check whether the hall exists
+        const hall = await mongoose.connection
+            .collection("halls")
+            .findOne(
+                { _id: new mongoose.Types.ObjectId(hallId) },
+                { projection: { status: 1 } }
+            );
+
+        if (!hall) {
+            return res.status(404).json({
+                success: false,
+                message: "Hall not found",
+                errors: []
+            });
+        }
+
+        // Prevent seat creation in inactive halls
+        if (hall.status !== "active") {
+            return res.status(409).json({
+                success: false,
+                message: "Cannot create seats in an inactive hall",
                 errors: []
             });
         }

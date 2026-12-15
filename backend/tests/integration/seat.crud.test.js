@@ -70,7 +70,18 @@ describeDatabase("Seat CRUD Database Testing", function () {
         await SeatReservation.deleteMany({});
         await mongoose.connection.collection("bookings").deleteMany({});
         await Seat.deleteMany({});
+
+        await mongoose.connection.collection("halls").deleteMany({});
+
+        await mongoose.connection.collection("halls").insertOne({
+            _id: hallId,
+            cinemaId: new mongoose.Types.ObjectId(),
+            name: "Test Hall",
+            screenType: "2D",
+            status: "active"
+        });
     });
+
 
     after(async function () {
         if (
@@ -197,4 +208,76 @@ describeDatabase("Seat CRUD Database Testing", function () {
         assert.equal(response.status, 200);
         assert.equal(await Seat.findById(seat._id), null);
     });
+
+    it("should reject a seat for a missing hall", async () => {
+    const data = validSeat();
+
+    data.hallId = new mongoose.Types.ObjectId().toString();
+
+    const response = await request(app)
+        .post("/seats")
+        .send(data);
+
+    assert.equal(response.status, 404);
+    assert.equal(response.body.message, "Hall not found");
+    assert.equal(await Seat.countDocuments(), 0);
+});
+
+it("should reject seats for an inactive hall", async () => {
+    await mongoose.connection.collection("halls").updateOne(
+        { _id: hallId },
+        { $set: { status: "inactive" } }
+    );
+
+    const response = await request(app)
+        .post("/seats")
+        .send(validSeat());
+
+    assert.equal(response.status, 409);
+    assert.equal(await Seat.countDocuments(), 0);
+});
+
+it("should calculate active hall capacity", async () => {
+    await Seat.insertMany([
+        { ...validSeat(), seatNumber: 1 },
+        { ...validSeat(), seatNumber: 2 },
+        { ...validSeat(), seatNumber: 3, status: "unavailable" }
+    ]);
+
+    const response = await request(app)
+        .get(`/seats/hall/${hallId}`);
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.capacity, 2);
+    assert.equal(response.body.totalSeats, 3);
+    assert.equal(response.body.unavailableSeats, 1);
+});
+
+it("should return zero capacity for an empty hall", async () => {
+    const response = await request(app)
+        .get(`/seats/hall/${hallId}`);
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.capacity, 0);
+    assert.equal(response.body.totalSeats, 0);
+    assert.equal(response.body.unavailableSeats, 0);
+});
+
+it("should recalculate capacity after disabling a seat", async () => {
+    const seat = await Seat.create(validSeat());
+
+    const update = await request(app)
+        .put(`/seats/${seat._id}`)
+        .send({ status: "unavailable" });
+
+    assert.equal(update.status, 200);
+
+    const response = await request(app)
+        .get(`/seats/hall/${hallId}`);
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.capacity, 0);
+    assert.equal(response.body.totalSeats, 1);
+    assert.equal(response.body.unavailableSeats, 1);
+});
 });
