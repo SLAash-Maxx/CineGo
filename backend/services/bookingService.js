@@ -19,7 +19,8 @@ const createBookingService = ({
     reserveAndCreateBooking,
     findBookingById,
     findBookingsByUser,
-    cancelBookingAndReleaseSeats
+    cancelBookingAndReleaseSeats,
+    updateBookingRecord
 }) => {
 
     const createBooking = async (userId, data) => {
@@ -220,14 +221,108 @@ const createBookingService = ({
                 ? "refunded"
                 : booking.paymentStatus
     });
+    
+};
+
+const updateBooking = async (user, bookingId, data) => {
+
+    const userId = user?._id || user?.id;
+
+    if (!mongoose.isObjectIdOrHexString(userId)) {
+        throw new BookingError(
+            "Authentication required",
+            401
+        );
+    }
+
+    if (user.role !== "admin") {
+        throw new BookingError(
+            "Admin access required",
+            403
+        );
+    }
+
+    const booking = await getBookingById(user, bookingId);
+
+    if (booking.bookingStatus !== "pending") {
+        throw new BookingError(
+            "Only pending bookings can be updated",
+            409
+        );
+    }
+
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+        throw new BookingError(
+            "Invalid update request",
+            400
+        );
+    }
+
+    const allowedFields = ["bookingStatus", "paymentStatus"];
+
+    const fields = Object.keys(data);
+
+    if (
+        fields.length !== 2 ||
+        fields.some((field) => !allowedFields.includes(field))
+    ) {
+        throw new BookingError(
+            "Invalid booking update fields",
+            400
+        );
+    }
+
+    if (
+        data.bookingStatus !== "confirmed" ||
+        data.paymentStatus !== "paid"
+    ) {
+        throw new BookingError(
+            "Invalid booking status transition",
+            400
+        );
+    }
+
+    if (booking.paymentStatus !== "pending") {
+        throw new BookingError(
+            "Invalid payment status transition",
+            409
+        );
+    }
+
+    const showtime = await findShowtime(
+        String(booking.showtimeId)
+    );
+
+    if (!showtime) {
+        throw new BookingError("Showtime not found", 404);
+    }
+
+    if (
+        showtime.status !== "scheduled" ||
+        !(new Date(showtime.startTime).getTime() > Date.now())
+    ) {
+        throw new BookingError(
+            "Showtime is not available",
+            409
+        );
+    }
+
+    return updateBookingRecord({
+        bookingId: String(booking._id),
+        expectedStatus: "pending",
+        expectedPaymentStatus: "pending",
+        bookingStatus: "confirmed",
+        paymentStatus: "paid"
+    });
 };
 
     return {
-        createBooking,
-        getBookingById,
-        getMyBookings,
-        cancelBooking
-    };
+    createBooking,
+    getBookingById,
+    getMyBookings,
+    cancelBooking,
+    updateBooking
+};
 
 };
 
