@@ -119,11 +119,81 @@ const createBookingController = (bookingService) => {
         }
     };
 
+    const cancelBooking = async (req, res) => {
+    try {
+        const booking = await bookingService.cancelBooking(
+            req.user,
+            req.params.id
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "Booking cancelled successfully",
+            data: booking
+        });
+
+    } catch (error) {
+
+        if (error instanceof BookingError && error.statusCode < 500) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message,
+                errors: error.errors
+            });
+        }
+
+        console.error("Booking cancellation failed:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error",
+            errors: []
+        });
+    }
+};
+
+    const updateBooking = async (req, res) => {
+    try {
+        const booking = await bookingService.updateBooking(
+            req.user,
+            req.params.id,
+            req.body
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "Booking updated successfully",
+            data: booking
+        });
+
+    } catch (error) {
+
+        if (error instanceof BookingError && error.statusCode < 500) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message,
+                errors: error.errors
+            });
+        }
+
+        console.error("Booking update failed:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error",
+            errors: []
+        });
+    }
+};
+
     return {
     createBooking,
     getMyBookings,
-    getBookingById
-    };
+    getBookingById,
+    cancelBooking,
+    updateBooking
+};
+
 };
 
 module.exports = {

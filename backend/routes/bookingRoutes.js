@@ -8,6 +8,7 @@ const createBookingRoutes = ({
     bookingService,
     authenticate
 }) => {
+
     if (typeof authenticate !== "function") {
         throw new TypeError(
             "Authentication middleware is required"
@@ -20,11 +21,15 @@ const createBookingRoutes = ({
         bookingService
     );
 
-    router.post( "/", authenticate, controller.createBooking);
+    router.post("/", authenticate, controller.createBooking);
 
     router.get("/my", authenticate, controller.getMyBookings);
 
     router.get("/:id", authenticate, controller.getBookingById);
+
+    router.patch("/:id/cancel", authenticate, controller.cancelBooking);
+
+    router.put("/:id", authenticate, controller.updateBooking);
 
     return router;
 };

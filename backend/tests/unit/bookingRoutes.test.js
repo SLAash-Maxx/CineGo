@@ -132,7 +132,7 @@ describe("Booking Retrieval Routes", function () {
         );
     });
 
-    it("should require authentication for booking details", function () {
+        it("should require authentication for booking details", function () {
         const route = router.stack.find(
             (layer) => layer.route?.path === "/:id"
         );
@@ -142,4 +142,69 @@ describe("Booking Retrieval Routes", function () {
             authenticate
         );
     });
+});
+
+describe("Booking Cancellation and Update Routes", function () {
+
+    const authenticate = (req, res, next) => next();
+
+    let router;
+
+    beforeEach(function () {
+        router = createBookingRoutes({
+            bookingService: {},
+            authenticate
+        });
+    });
+
+    it("should register PATCH /:id/cancel route", function () {
+
+        const route = router.stack.find(
+            layer =>
+                layer.route?.path === "/:id/cancel" &&
+                layer.route.methods.patch
+        );
+
+        assert.ok(route);
+    });
+
+    it("should register PUT /:id route", function () {
+
+        const route = router.stack.find(
+            layer =>
+                layer.route?.path === "/:id" &&
+                layer.route.methods.put
+        );
+
+        assert.ok(route);
+    });
+
+    it("should require authentication for cancellation", function () {
+
+        const route = router.stack.find(
+            layer =>
+                layer.route?.path === "/:id/cancel" &&
+                layer.route.methods.patch
+        );
+
+        assert.equal(
+            route.route.stack[0].handle,
+            authenticate
+        );
+    });
+
+    it("should require authentication for booking updates", function () {
+
+        const route = router.stack.find(
+            layer =>
+                layer.route?.path === "/:id" &&
+                layer.route.methods.put
+        );
+
+        assert.equal(
+            route.route.stack[0].handle,
+            authenticate
+        );
+    });
+
 });
