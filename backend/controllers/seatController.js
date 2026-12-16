@@ -3,6 +3,14 @@ const SeatReservation = require("../models/SeatReservation");
 const mongoose = require("mongoose");
 const Seat = require("../models/Seat");
 
+const {
+    getValidShowtime
+} = require("../services/seatShowtimeService");
+
+const {
+    getSeatAvailability
+} = require("../services/seatAvailabilityService");
+
 const getSeatsByHall = async (req, res) => {
     const { hallId } = req.params;
 
@@ -328,10 +336,96 @@ const getSeatById = async (req, res) => {
     }
 };
 
+const getSeatsByShowtime = async (req, res) => {
+    try {
+        const { showtimeId } = req.params;
+
+        // Validate the selected showtime
+        const result = await getValidShowtime(showtimeId);
+
+        if (!result.success) {
+            return res.status(result.statusCode).json({
+                success: false,
+                message: result.message,
+                errors: []
+            });
+        }
+
+        const showtime = result.data;
+
+        // Check that the hall is active
+        const hall = await mongoose.connection
+            .collection("halls")
+            .findOne(
+                { _id: new mongoose.Types.ObjectId(showtime.hallId) },
+                { projection: { status: 1 } }
+            );
+
+        if (!hall) {
+            return res.status(404).json({
+                success: false,
+                message: "Hall not found",
+                errors: []
+            });
+        }
+
+        if (hall.status !== "active") {
+            return res.status(409).json({
+                success: false,
+                message: "Hall is currently inactive",
+                errors: []
+            });
+        }
+
+        // Retrieve seat availability
+        const seats = await getSeatAvailability(
+            showtimeId,
+            showtime.hallId
+        );
+
+        const availableSeats = seats.filter(
+            (seat) => seat.availability === "available"
+        ).length;
+
+        const bookedSeats = seats.filter(
+            (seat) => seat.availability === "booked"
+        ).length;
+
+        const heldSeats = seats.filter(
+            (seat) => seat.availability === "held"
+        ).length;
+
+        const unavailableSeats = seats.filter(
+            (seat) => seat.availability === "unavailable"
+        ).length;
+
+        return res.status(200).json({
+            success: true,
+            message: "Seat availability retrieved successfully",
+            data: seats,
+            showtimeId,
+            hallId: showtime.hallId,
+            totalSeats: seats.length,
+            availableSeats,
+            bookedSeats,
+            heldSeats,
+            unavailableSeats
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: "Failed to retrieve seat availability",
+            errors: []
+        });
+    }
+};
+
 module.exports = {
     getSeatsByHall,
     getSeatById,
     createSeat,
     updateSeat,
-    deleteSeat
+    deleteSeat,
+    getSeatsByShowtime
 };
