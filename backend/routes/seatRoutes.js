@@ -5,7 +5,8 @@ const {
     getSeatById,
     createSeat,
     updateSeat,
-    deleteSeat
+    deleteSeat,
+    getSeatsByShowtime
 } = require("../controllers/seatController");
 
 const router = express.Router();
@@ -21,6 +22,11 @@ const requireAdmin = (req, res) => {
 
 // Public routes
 router.get("/hall/:hallId", getSeatsByHall);
+
+router.get(
+    "/availability/:showtimeId",
+    getSeatsByShowtime
+);
 
 // Admin routes
 router.get("/:id", requireAdmin, getSeatById);
