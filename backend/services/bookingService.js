@@ -18,8 +18,10 @@ const createBookingService = ({
     findSeats,
     reserveAndCreateBooking,
     findBookingById,
-    findBookingsByUser
+    findBookingsByUser,
+    cancelBookingAndReleaseSeats
 }) => {
+
     const createBooking = async (userId, data) => {
         if (!mongoose.isObjectIdOrHexString(userId)) {
             throw new BookingError(
@@ -176,10 +178,55 @@ const createBookingService = ({
         return findBookingsByUser(userId);
     };
 
+    const cancelBooking = async (user, bookingId) => {
+
+    const booking = await getBookingById(user, bookingId);
+
+    if (booking.bookingStatus === "cancelled") {
+        throw new BookingError(
+            "Booking is already cancelled",
+            409
+        );
+    }
+
+    if (!["pending", "confirmed"].includes(booking.bookingStatus)) {
+        throw new BookingError(
+            "Booking cannot be cancelled",
+            409
+        );
+    }
+
+    const showtime = await findShowtime(
+        String(booking.showtimeId)
+    );
+
+    if (!showtime) {
+        throw new BookingError("Showtime not found", 404);
+    }
+
+    if (!(new Date(showtime.startTime).getTime() > Date.now())) {
+        throw new BookingError(
+            "Cancellation is not allowed after the showtime starts",
+            409
+        );
+    }
+
+    return cancelBookingAndReleaseSeats({
+        bookingId: String(booking._id),
+        expectedStatus: booking.bookingStatus,
+        bookingStatus: "cancelled",
+        paymentStatus:
+            booking.paymentStatus === "paid"
+                ? "refunded"
+                : booking.paymentStatus
+    });
+};
+
     return {
         createBooking,
         getBookingById,
-        getMyBookings
+        getMyBookings,
+        cancelBooking
     };
 
 };
