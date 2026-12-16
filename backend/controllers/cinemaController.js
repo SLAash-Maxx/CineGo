@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 const Cinema = require("../models/Cinema");
 
-const ALLOWED_CREATE_FIELDS = [
+const ALLOWED_CINEMA_FIELDS = [
     "name",
     "location",
     "address",
@@ -132,7 +132,7 @@ const getCinemaById = async (req, res) => {
 
 const createCinema = async (req, res) => {
     try {
-        const payload = pickAllowedFields(req.body, ALLOWED_CREATE_FIELDS);
+        const payload = pickAllowedFields(req.body, ALLOWED_CINEMA_FIELDS);
         const cinemaDoc = new Cinema(payload);
         await cinemaDoc.validate();
 
@@ -160,8 +160,137 @@ const createCinema = async (req, res) => {
     }
 };
 
+const updateCinema = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid cinema ID",
+                errors: [
+                    {
+                        field: "id",
+                        message: "Cinema ID must be a valid ObjectId"
+                    }
+                ]
+            });
+        }
+
+        const updates = pickAllowedFields(req.body, ALLOWED_CINEMA_FIELDS);
+        const fieldsToUpdate = Object.keys(updates);
+
+        if (fieldsToUpdate.length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "No valid fields provided for update",
+                errors: [
+                    {
+                        field: "body",
+                        message: "Provide at least one allowed cinema field to update"
+                    }
+                ]
+            });
+        }
+
+        const validationDoc = new Cinema(updates);
+        await validationDoc.validate(fieldsToUpdate);
+
+        const updatedCinema = await Cinema.findByIdAndUpdate(
+            id,
+            { $set: updates },
+            { new: true, runValidators: true }
+        );
+
+        if (!updatedCinema) {
+            return res.status(404).json({
+                success: false,
+                message: "Cinema not found",
+                errors: []
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Cinema updated successfully",
+            data: updatedCinema
+        });
+    } catch (error) {
+        if (error && error.name === "ValidationError") {
+            return res.status(400).json({
+                success: false,
+                message: "Validation failed",
+                errors: formatValidationErrors(error)
+            });
+        }
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to update cinema",
+            errors: []
+        });
+    }
+};
+
+const deactivateCinema = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid cinema ID",
+                errors: [
+                    {
+                        field: "id",
+                        message: "Cinema ID must be a valid ObjectId"
+                    }
+                ]
+            });
+        }
+
+        const existingCinema = await Cinema.findById(id);
+
+        if (!existingCinema) {
+            return res.status(404).json({
+                success: false,
+                message: "Cinema not found",
+                errors: []
+            });
+        }
+
+        if (existingCinema.status === "inactive") {
+            return res.status(200).json({
+                success: true,
+                message: "Cinema is already inactive",
+                data: existingCinema
+            });
+        }
+
+        const deactivatedCinema = await Cinema.findByIdAndUpdate(
+            id,
+            { $set: { status: "inactive" } },
+            { new: true, runValidators: true }
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "Cinema deactivated successfully",
+            data: deactivatedCinema
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: "Failed to deactivate cinema",
+            errors: []
+        });
+    }
+};
+
 module.exports = {
     getCinemas,
     getCinemaById,
-    createCinema
+    createCinema,
+    updateCinema,
+    deactivateCinema
 };
