@@ -3,23 +3,26 @@ const mongoose = require("mongoose");
 const app = require("../../app");
 const Cinema = require("../../models/Cinema");
 
-describe("Cinema List, Detail & Create API Tests", function () {
+describe("Cinema API Tests", function () {
     let expect;
     let originalFind;
     let originalFindById;
     let originalCreate;
+    let originalFindByIdAndUpdate;
 
     before(async function () {
         ({ expect } = await import("chai"));
         originalFind = Cinema.find;
         originalFindById = Cinema.findById;
         originalCreate = Cinema.create;
+        originalFindByIdAndUpdate = Cinema.findByIdAndUpdate;
     });
 
     afterEach(function () {
         Cinema.find = originalFind;
         Cinema.findById = originalFindById;
         Cinema.create = originalCreate;
+        Cinema.findByIdAndUpdate = originalFindByIdAndUpdate;
     });
 
     describe("GET /api/cinemas", function () {
@@ -186,6 +189,185 @@ describe("Cinema List, Detail & Create API Tests", function () {
             expect(response.status).to.equal(500);
             expect(response.body.success).to.equal(false);
             expect(response.body.message).to.equal("Failed to create cinema");
+            expect(JSON.stringify(response.body)).to.not.include("Sensitive");
+        });
+    });
+
+    describe("PUT /api/cinemas/:id", function () {
+        it("should return HTTP 400 for an invalid ObjectId", async function () {
+            const response = await request(app)
+                .put("/api/cinemas/invalid-id")
+                .send({ name: "CineGo Updated" });
+
+            expect(response.status).to.equal(400);
+            expect(response.body.success).to.equal(false);
+            expect(response.body.message).to.equal("Invalid cinema ID");
+        });
+
+        it("should return HTTP 400 when no allowlisted fields are provided", async function () {
+            const cinemaId = new mongoose.Types.ObjectId().toString();
+            const response = await request(app)
+                .put(`/api/cinemas/${cinemaId}`)
+                .send({ role: "admin", unexpected: true });
+
+            expect(response.status).to.equal(400);
+            expect(response.body.success).to.equal(false);
+            expect(response.body.message).to.equal("No valid fields provided for update");
+        });
+
+        it("should return HTTP 400 when updated field values fail validation", async function () {
+            const cinemaId = new mongoose.Types.ObjectId().toString();
+            const response = await request(app)
+                .put(`/api/cinemas/${cinemaId}`)
+                .send({ contactNumber: "invalid", status: "closed" });
+
+            expect(response.status).to.equal(400);
+            expect(response.body.success).to.equal(false);
+            expect(response.body.message).to.equal("Validation failed");
+            expect(response.body.errors).to.be.an("array").with.lengthOf(2);
+        });
+
+        it("should return HTTP 404 when the cinema does not exist", async function () {
+            const missingId = new mongoose.Types.ObjectId().toString();
+            Cinema.findByIdAndUpdate = async () => null;
+
+            const response = await request(app)
+                .put(`/api/cinemas/${missingId}`)
+                .send({ name: "CineGo Updated" });
+
+            expect(response.status).to.equal(404);
+            expect(response.body.success).to.equal(false);
+            expect(response.body.message).to.equal("Cinema not found");
+        });
+
+        it("should update allowlisted fields and return HTTP 200", async function () {
+            const cinemaId = new mongoose.Types.ObjectId().toString();
+            let capturedUpdate = null;
+
+            Cinema.findByIdAndUpdate = async (id, update) => {
+                capturedUpdate = update;
+                return {
+                    _id: id,
+                    name: update.$set.name,
+                    location: "Colombo",
+                    address: "137 Sir James Pieris Mawatha, Colombo 02",
+                    contactNumber: "+94 11 234 5678",
+                    status: "active"
+                };
+            };
+
+            const response = await request(app)
+                .put(`/api/cinemas/${cinemaId}`)
+                .send({
+                    name: "CineGo Colombo Flagship",
+                    isAdmin: true
+                });
+
+            expect(response.status).to.equal(200);
+            expect(response.body.success).to.equal(true);
+            expect(response.body.data.name).to.equal("CineGo Colombo Flagship");
+            expect(capturedUpdate.$set).to.deep.equal({
+                name: "CineGo Colombo Flagship"
+            });
+        });
+
+        it("should return HTTP 500 without leaking raw internal error messages", async function () {
+            const cinemaId = new mongoose.Types.ObjectId().toString();
+            Cinema.findByIdAndUpdate = async () => {
+                throw new Error("Sensitive update failure");
+            };
+
+            const response = await request(app)
+                .put(`/api/cinemas/${cinemaId}`)
+                .send({ location: "Gampaha" });
+
+            expect(response.status).to.equal(500);
+            expect(response.body.success).to.equal(false);
+            expect(response.body.message).to.equal("Failed to update cinema");
+            expect(JSON.stringify(response.body)).to.not.include("Sensitive");
+        });
+    });
+
+    describe("DELETE /api/cinemas/:id", function () {
+        it("should return HTTP 400 for an invalid ObjectId", async function () {
+            const response = await request(app).delete("/api/cinemas/invalid-id");
+
+            expect(response.status).to.equal(400);
+            expect(response.body.success).to.equal(false);
+            expect(response.body.message).to.equal("Invalid cinema ID");
+        });
+
+        it("should return HTTP 404 when the cinema does not exist", async function () {
+            const missingId = new mongoose.Types.ObjectId().toString();
+            Cinema.findById = async () => null;
+
+            const response = await request(app).delete(`/api/cinemas/${missingId}`);
+
+            expect(response.status).to.equal(404);
+            expect(response.body.success).to.equal(false);
+            expect(response.body.message).to.equal("Cinema not found");
+        });
+
+        it("should safely deactivate an active cinema instead of hard deleting", async function () {
+            const cinemaId = new mongoose.Types.ObjectId().toString();
+            let capturedUpdate = null;
+
+            Cinema.findById = async () => ({
+                _id: cinemaId,
+                name: "CineGo Colombo",
+                status: "active"
+            });
+            Cinema.findByIdAndUpdate = async (id, update) => {
+                capturedUpdate = update;
+                return {
+                    _id: id,
+                    name: "CineGo Colombo",
+                    status: "inactive"
+                };
+            };
+
+            const response = await request(app).delete(`/api/cinemas/${cinemaId}`);
+
+            expect(response.status).to.equal(200);
+            expect(response.body.success).to.equal(true);
+            expect(response.body.message).to.equal("Cinema deactivated successfully");
+            expect(response.body.data.status).to.equal("inactive");
+            expect(capturedUpdate.$set).to.deep.equal({ status: "inactive" });
+        });
+
+        it("should return HTTP 200 idempotently when the cinema is already inactive", async function () {
+            const cinemaId = new mongoose.Types.ObjectId().toString();
+            let updateCalled = false;
+
+            Cinema.findById = async () => ({
+                _id: cinemaId,
+                name: "CineGo Colombo",
+                status: "inactive"
+            });
+            Cinema.findByIdAndUpdate = async () => {
+                updateCalled = true;
+                return null;
+            };
+
+            const response = await request(app).delete(`/api/cinemas/${cinemaId}`);
+
+            expect(response.status).to.equal(200);
+            expect(response.body.success).to.equal(true);
+            expect(response.body.message).to.equal("Cinema is already inactive");
+            expect(updateCalled).to.equal(false);
+        });
+
+        it("should return HTTP 500 without leaking raw internal error messages", async function () {
+            const cinemaId = new mongoose.Types.ObjectId().toString();
+            Cinema.findById = async () => {
+                throw new Error("Sensitive deactivate failure");
+            };
+
+            const response = await request(app).delete(`/api/cinemas/${cinemaId}`);
+
+            expect(response.status).to.equal(500);
+            expect(response.body.success).to.equal(false);
+            expect(response.body.message).to.equal("Failed to deactivate cinema");
             expect(JSON.stringify(response.body)).to.not.include("Sensitive");
         });
     });
