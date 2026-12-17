@@ -63,6 +63,11 @@ const bookingSchema = new mongoose.Schema(
             enum: ["pending", "confirmed", "cancelled"],
             default: "pending",
             required: true
+        },
+        
+        deletedAt: {
+            type: Date,
+            default: null
         }
     },
     {

@@ -21,7 +21,8 @@ const createBookingService = ({
     findBookingsByUser,
     cancelBookingAndReleaseSeats,
     updateBookingRecord,
-    findAllBookings
+    findAllBookings,
+    softDeleteBookingRecord
 }) => {
 
     const createBooking = async (userId, data) => {
@@ -338,13 +339,66 @@ const updateBooking = async (user, bookingId, data) => {
     return findAllBookings();
 };
 
+    const deleteBooking = async (user, bookingId) => {
+
+    const userId = user?._id || user?.id;
+
+    if (!mongoose.isObjectIdOrHexString(userId)) {
+        throw new BookingError(
+            "Authentication required",
+            401
+        );
+    }
+
+    if (user.role !== "admin") {
+        throw new BookingError(
+            "Admin access required",
+            403
+        );
+    }
+
+    const booking = await getBookingById(user, bookingId);
+
+    if (booking.deletedAt) {
+        throw new BookingError(
+            "Booking is already deleted",
+            409
+        );
+    }
+
+    if (booking.bookingStatus !== "cancelled") {
+        throw new BookingError(
+            "Only cancelled bookings can be deleted",
+            409
+        );
+    }
+
+    if (!["pending", "failed", "refunded"].includes(
+        booking.paymentStatus
+    )) {
+        throw new BookingError(
+            "Booking has an unresolved payment status",
+            409
+        );
+    }
+
+    return softDeleteBookingRecord({
+        bookingId: String(booking._id),
+        expectedStatus: "cancelled",
+        expectedPaymentStatus: booking.paymentStatus,
+        expectedDeletedAt: null,
+        deletedAt: new Date()
+    });
+};
+
     return {
     createBooking,
     getBookingById,
     getMyBookings,
     cancelBooking,
     updateBooking,
-    getAllBookings
+    getAllBookings,
+    deleteBooking
 };
 
 };
