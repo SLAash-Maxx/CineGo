@@ -20,7 +20,8 @@ const createBookingService = ({
     findBookingById,
     findBookingsByUser,
     cancelBookingAndReleaseSeats,
-    updateBookingRecord
+    updateBookingRecord,
+    findAllBookings
 }) => {
 
     const createBooking = async (userId, data) => {
@@ -316,12 +317,34 @@ const updateBooking = async (user, bookingId, data) => {
     });
 };
 
+    const getAllBookings = async (user) => {
+
+    const userId = user?._id || user?.id;
+
+    if (!mongoose.isObjectIdOrHexString(userId)) {
+        throw new BookingError(
+            "Authentication required",
+            401
+        );
+    }
+
+    if (user.role !== "admin") {
+        throw new BookingError(
+            "Admin access required",
+            403
+        );
+    }
+
+    return findAllBookings();
+};
+
     return {
     createBooking,
     getBookingById,
     getMyBookings,
     cancelBooking,
-    updateBooking
+    updateBooking,
+    getAllBookings
 };
 
 };
