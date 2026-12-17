@@ -23,6 +23,8 @@ const createBookingRoutes = ({
 
     router.post("/", authenticate, controller.createBooking);
 
+    router.get("/", authenticate, controller.getAllBookings);
+
     router.get("/my", authenticate, controller.getMyBookings);
 
     router.get("/:id", authenticate, controller.getBookingById);
@@ -30,6 +32,8 @@ const createBookingRoutes = ({
     router.patch("/:id/cancel", authenticate, controller.cancelBooking);
 
     router.put("/:id", authenticate, controller.updateBooking);
+
+    router.delete("/:id", authenticate, controller.deleteBooking);
 
     return router;
 };

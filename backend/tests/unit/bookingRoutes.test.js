@@ -208,3 +208,68 @@ describe("Booking Cancellation and Update Routes", function () {
     });
 
 });
+
+describe("Admin Booking Routes", function () {
+
+    const authenticate = (req, res, next) => next();
+
+    let router;
+
+    beforeEach(function () {
+
+        router = createBookingRoutes({
+            bookingService: {},
+            authenticate
+        });
+    });
+
+    it("should register GET / route", function () {
+
+        const route = router.stack.find(
+            layer =>
+                layer.route?.path === "/" &&
+                layer.route.methods.get
+        );
+
+        assert.ok(route);
+    });
+
+    it("should protect the admin booking list route", function () {
+
+        const route = router.stack.find(
+            layer =>
+                layer.route?.path === "/" &&
+                layer.route.methods.get
+        );
+
+        assert.equal(
+            route.route.stack[0].handle,
+            authenticate
+        );
+    });
+
+    it("should register DELETE /:id route", function () {
+
+        const route = router.stack.find(
+            layer =>
+                layer.route?.path === "/:id" &&
+                layer.route.methods.delete
+        );
+
+        assert.ok(route);
+    });
+
+    it("should protect the booking deletion route", function () {
+
+        const route = router.stack.find(
+            layer =>
+                layer.route?.path === "/:id" &&
+                layer.route.methods.delete
+        );
+
+        assert.equal(
+            route.route.stack[0].handle,
+            authenticate
+        );
+    });
+});

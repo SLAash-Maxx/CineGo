@@ -186,12 +186,81 @@ const createBookingController = (bookingService) => {
     }
 };
 
+    const getAllBookings = async (req, res) => {
+
+    try {
+
+        const bookings = await bookingService.getAllBookings(
+            req.user
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "All bookings retrieved successfully",
+            data: bookings
+        });
+
+    } catch (error) {
+
+        if (error instanceof BookingError && error.statusCode < 500) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message,
+                errors: error.errors
+            });
+        }
+
+        console.error(error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+};
+
+    const deleteBooking = async (req, res) => {
+
+    try {
+
+        const booking = await bookingService.deleteBooking(
+            req.user,
+            req.params.id
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "Booking deleted successfully",
+            data: booking
+        });
+
+    } catch (error) {
+
+        if (error instanceof BookingError && error.statusCode < 500) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message,
+                errors: error.errors
+            });
+        }
+
+        console.error(error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+};
+
     return {
     createBooking,
     getMyBookings,
     getBookingById,
     cancelBooking,
-    updateBooking
+    updateBooking,
+    getAllBookings,
+    deleteBooking
 };
 
 };
