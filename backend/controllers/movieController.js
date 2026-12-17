@@ -5,6 +5,119 @@ const ALLOWED_STATUSES = ["coming_soon", "now_showing", "inactive"];
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const isValidHttpUrl = (value) => {
+    if (!value) {
+        return true;
+    }
+    try {
+        const parsed = new URL(value);
+        return parsed.protocol === "http:" || parsed.protocol === "https:";
+    } catch {
+        return false;
+    }
+};
+
+const validateMovieInput = (body) => {
+    const errors = [];
+    const data = {};
+
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    if (!title) {
+        errors.push("Movie title is required");
+    } else if (title.length > 200) {
+        errors.push("Movie title cannot exceed 200 characters");
+    } else {
+        data.title = title;
+    }
+
+    const description = typeof body.description === "string" ? body.description.trim() : "";
+    if (!description) {
+        errors.push("Movie description is required");
+    } else if (description.length > 2000) {
+        errors.push("Movie description cannot exceed 2000 characters");
+    } else {
+        data.description = description;
+    }
+
+    if (!Array.isArray(body.genre) || body.genre.length === 0) {
+        errors.push("Genre must be a non-empty list");
+    } else {
+        const cleanedGenres = body.genre
+            .filter((item) => typeof item === "string")
+            .map((item) => item.trim())
+            .filter(Boolean);
+
+        if (cleanedGenres.length === 0 || cleanedGenres.length !== body.genre.length) {
+            errors.push("Each genre must be a valid non-empty string");
+        } else {
+            data.genre = cleanedGenres;
+        }
+    }
+
+    if (
+        body.duration === undefined ||
+        body.duration === null ||
+        body.duration === "" ||
+        typeof body.duration === "boolean"
+    ) {
+        errors.push("Duration is required");
+    } else {
+        const parsedDuration = Number(body.duration);
+        if (!Number.isInteger(parsedDuration) || parsedDuration < 1 || parsedDuration > 600) {
+            errors.push("Duration must be a whole number between 1 and 600 minutes");
+        } else {
+            data.duration = parsedDuration;
+        }
+    }
+
+    const language = typeof body.language === "string" ? body.language.trim() : "";
+    if (!language) {
+        errors.push("Language is required");
+    } else if (language.length > 100) {
+        errors.push("Language cannot exceed 100 characters");
+    } else {
+        data.language = language;
+    }
+
+    if (!body.releaseDate) {
+        errors.push("Release date is required");
+    } else {
+        const parsedDate = new Date(body.releaseDate);
+        if (Number.isNaN(parsedDate.getTime())) {
+            errors.push("Release date must be a valid date");
+        } else {
+            data.releaseDate = parsedDate;
+        }
+    }
+
+    const posterUrl = typeof body.posterUrl === "string" ? body.posterUrl.trim() : "";
+    if (body.posterUrl !== undefined && typeof body.posterUrl !== "string") {
+        errors.push("Poster URL must be a string");
+    } else if (!isValidHttpUrl(posterUrl)) {
+        errors.push("Poster URL must be a valid http or https URL");
+    } else {
+        data.posterUrl = posterUrl;
+    }
+
+    const trailerUrl = typeof body.trailerUrl === "string" ? body.trailerUrl.trim() : "";
+    if (body.trailerUrl !== undefined && typeof body.trailerUrl !== "string") {
+        errors.push("Trailer URL must be a string");
+    } else if (!isValidHttpUrl(trailerUrl)) {
+        errors.push("Trailer URL must be a valid http or https URL");
+    } else {
+        data.trailerUrl = trailerUrl;
+    }
+
+    const status = body.status !== undefined ? body.status : "coming_soon";
+    if (!ALLOWED_STATUSES.includes(status)) {
+        errors.push("Status must be coming_soon, now_showing, or inactive");
+    } else {
+        data.status = status;
+    }
+
+    return { errors, data };
+};
+
 const getMovies = async (req, res) => {
     try {
         const { search, genre, status, includeInactive } = req.query;
@@ -88,7 +201,45 @@ const getMovieById = async (req, res) => {
     }
 };
 
+const createMovie = async (req, res) => {
+    try {
+        const { errors, data } = validateMovieInput(req.body || {});
+
+        if (errors.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid movie data",
+                errors
+            });
+        }
+
+        const movie = await Movie.create(data);
+
+        return res.status(201).json({
+            success: true,
+            message: "Movie created successfully",
+            data: movie
+        });
+    } catch (error) {
+        if (error.name === "ValidationError") {
+            const validationErrors = Object.values(error.errors).map((item) => item.message);
+            return res.status(400).json({
+                success: false,
+                message: "Invalid movie data",
+                errors: validationErrors
+            });
+        }
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to create movie",
+            errors: []
+        });
+    }
+};
+
 module.exports = {
     getMovies,
-    getMovieById
+    getMovieById,
+    createMovie
 };
