@@ -398,4 +398,111 @@ describeDB("Atomic Seat Hold Integration Tests", function () {
 
         assert.equal(count, 2);
     });
+
+    it("should protect an expired booking-linked reservation", async function () {
+
+        const bookingId = objectId();
+
+        await SeatReservation.create({
+            showtimeId,
+            seatId: seatA._id,
+            userId: anotherUserId,
+            bookingId,
+            status: "held",
+            expiresAt: new Date(Date.now() - 60000)
+        });
+
+        await assert.rejects(
+            () => holdSeats(
+                String(userId),
+                requestData([seatA])
+            ),
+            (error) => error.statusCode === 409
+        );
+
+        const reservation = await SeatReservation.findOne({
+            showtimeId,
+            seatId: seatA._id
+        });
+
+        assert.ok(reservation);
+
+        assert.equal(
+            String(reservation.bookingId),
+            String(bookingId)
+        );
+
+        assert.equal(
+            String(reservation.userId),
+            String(anotherUserId)
+        );
+
+        assert.equal(reservation.status, "held");
+    });
+
+    it("should protect a held reservation with null expiry", async function () {
+
+        await createReservation(
+            seatA,
+            "held",
+            null
+        );
+
+        await assert.rejects(
+            () => holdSeats(
+                String(userId),
+                requestData([seatA])
+            ),
+            (error) => error.statusCode === 409
+        );
+
+        const reservation = await SeatReservation.findOne({
+            showtimeId,
+            seatId: seatA._id
+        });
+
+        assert.ok(reservation);
+        assert.equal(reservation.expiresAt, null);
+
+        assert.equal(
+            String(reservation.userId),
+            String(anotherUserId)
+        );
+    });
+
+    it("should protect a held reservation with missing expiry", async function () {
+
+        await SeatReservation.collection.insertOne({
+            showtimeId,
+            seatId: seatA._id,
+            userId: anotherUserId,
+            status: "held"
+        });
+
+        await assert.rejects(
+            () => holdSeats(
+                String(userId),
+                requestData([seatA])
+            ),
+            (error) => error.statusCode === 409
+        );
+
+        const reservation =
+            await SeatReservation.collection.findOne({
+                showtimeId,
+                seatId: seatA._id
+            });
+
+        assert.ok(reservation);
+
+        assert.equal(
+            String(reservation.userId),
+            String(anotherUserId)
+        );
+
+        assert.equal(
+            Object.hasOwn(reservation, "expiresAt"),
+            false
+        );
+    });
 });

@@ -144,21 +144,50 @@ describe("Seat Availability Service", () => {
         );
     });
 
-    it("should request only booked and unexpired held seats", async () => {
-        const start = Date.now();
+    
+        it("should request booked, active and protected held seats", async () => {
 
-        await getSeatAvailability(showtimeId, hallId);
+            const start = Date.now();
 
-        const filter = SeatReservation.find.mock.calls[0].arguments[0];
+            await getSeatAvailability(showtimeId, hallId);
 
-        assert.equal(filter.$or[0].status, "booked");
-        assert.equal(filter.$or[1].status, "held");
+            const filter =
+                SeatReservation.find.mock.calls[0].arguments[0];
 
-        const expiryFilter = filter.$or[1].expiresAt.$gt;
+            assert.equal(filter.$or.length, 2);
 
-        assert.ok(expiryFilter instanceof Date);
-        assert.ok(expiryFilter.getTime() >= start);
-        assert.ok(expiryFilter.getTime() <= Date.now());
+            assert.deepEqual(
+                filter.$or[0],
+                { status: "booked" }
+            );
+
+            const heldFilter = filter.$or[1];
+
+            assert.equal(heldFilter.status, "held");
+            assert.equal(heldFilter.$or.length, 3);
+
+            const expiryFilter =
+                heldFilter.$or[0].expiresAt.$gt;
+
+            assert.ok(expiryFilter instanceof Date);
+            assert.ok(expiryFilter.getTime() >= start);
+            assert.ok(expiryFilter.getTime() <= Date.now());
+
+            assert.deepEqual(
+                heldFilter.$or[1],
+                {
+                    bookingId: { $ne: null }
+                }
+            );
+
+            assert.deepEqual(
+                heldFilter.$or[2],
+                {
+                    expiresAt: {
+                        $not: { $type: "date" }
+                    }
+                }
+            );
+        });
+
     });
-
-});

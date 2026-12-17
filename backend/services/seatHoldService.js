@@ -134,7 +134,11 @@ async function holdSeats(userId, data) {
                         showtimeId,
                         seatId,
                         status: "held",
-                        expiresAt: { $lte: now }
+                        bookingId: null,
+                        expiresAt: {
+                            $type: "date",
+                            $lte: now
+                        }
                     },
                     {
                         $set: {
