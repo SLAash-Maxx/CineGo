@@ -323,9 +323,70 @@ const updateMovie = async (req, res) => {
     }
 };
 
+const deleteMovie = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid movie ID",
+                errors: ["Movie ID must be a valid ObjectId"]
+            });
+        }
+
+        const movie = await Movie.findById(id);
+
+        if (!movie) {
+            return res.status(404).json({
+                success: false,
+                message: "Movie not found",
+                errors: []
+            });
+        }
+
+        let referencedCount = 0;
+        if (mongoose.connection.readyState === 1 && mongoose.connection.db) {
+            referencedCount = await mongoose.connection.db
+                .collection("showtimes")
+                .countDocuments({ movieId: movie._id });
+        }
+
+        if (movie.status === "inactive") {
+            return res.status(200).json({
+                success: true,
+                message: "Movie is already inactive",
+                data: movie
+            });
+        }
+
+        movie.status = "inactive";
+        await movie.save();
+
+        const message =
+            referencedCount > 0
+                ? "Movie is referenced by existing showtimes and was safely deactivated"
+                : "Movie deactivated successfully";
+
+        return res.status(200).json({
+            success: true,
+            message,
+            data: movie
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: "Failed to deactivate movie",
+            errors: []
+        });
+    }
+};
+
 module.exports = {
     getMovies,
     getMovieById,
     createMovie,
-    updateMovie
+    updateMovie,
+    deleteMovie,
+    validateMovieInput
 };
