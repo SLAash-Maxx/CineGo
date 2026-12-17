@@ -55,3 +55,43 @@ jobs:
           push: true
           tags: |
             ${{ env.IMAGE_PREFIX }}-frontend:${{ github.event.workflow_run.head_sha }}
+
+  deployment-test:
+    name: Automated Deployment Test
+    needs: publish-images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout tested source code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Start CineGo containers
+        run: docker compose up -d --build
+
+      - name: Verify MongoDB connection
+        run: |
+          docker compose exec -T mongodb mongosh --quiet --eval 'if (!db.hello().isWritablePrimary) quit(1)'
+
+      - name: Verify backend API
+        run: |
+          curl --fail --retry 30 --retry-all-errors --retry-delay 5 --max-time 10 http://localhost:8080/api/health
+
+      - name: Verify frontend
+        run: |
+          curl --fail --retry 10 --retry-all-errors --retry-delay 5 --max-time 10 http://localhost:8080/
+
+      - name: Show container status
+        run: docker compose ps
+
+      - name: Collect logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop test containers
+        if: always()
+        run: docker compose down -v
