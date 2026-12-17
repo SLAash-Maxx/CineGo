@@ -9,6 +9,11 @@ const {
     getSeatsByShowtime
 } = require("../controllers/seatController");
 
+const {
+    holdSelectedSeats,
+    releaseSelectedSeats
+} = require("../controllers/seatReservationController");
+
 const router = express.Router();
 
 // Temporary protection until admin authentication is integrated
@@ -20,12 +25,34 @@ const requireAdmin = (req, res) => {
     });
 };
 
+// Temporary protection until customer authentication is integrated
+const requireCustomerAuth = (req, res) => {
+    return res.status(503).json({
+        success: false,
+        message: "Customer authentication is not configured",
+        errors: []
+    });
+};
+
 // Public routes
 router.get("/hall/:hallId", getSeatsByHall);
 
 router.get(
     "/availability/:showtimeId",
     getSeatsByShowtime
+);
+
+// Protected reservation routes
+router.post(
+    "/hold",
+    requireCustomerAuth,
+    holdSelectedSeats
+);
+
+router.post(
+    "/release",
+    requireCustomerAuth,
+    releaseSelectedSeats
 );
 
 // Admin routes
