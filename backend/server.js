@@ -2,8 +2,13 @@ require("dotenv").config();
 
 const http = require("http");
 const { Server } = require("socket.io");
+
 const app = require("./app");
 const connectDB = require("./config/db");
+
+const {
+    createSeatExpiryScheduler
+} = require("./services/seatExpiryScheduler");
 
 const server = http.createServer(app);
 
@@ -30,6 +35,13 @@ io.on("connection", (socket) => {
 
 const PORT = process.env.PORT || 5000;
 
+const seatExpiryScheduler =
+    createSeatExpiryScheduler();
+
+server.once("close", () => {
+    seatExpiryScheduler.stop();
+});
+
 const startServer = async () => {
     try {
         await connectDB();
@@ -38,9 +50,23 @@ const startServer = async () => {
             console.log(
                 `CineGo server running on port ${PORT}`
             );
+
+            seatExpiryScheduler.start();
+
+            console.log(
+                "Seat expiry scheduler started"
+            );
         });
+
     } catch (error) {
-        console.error("Startup failed:", error.message);
+
+        seatExpiryScheduler.stop();
+
+        console.error(
+            "Startup failed:",
+            error.message
+        );
+
         process.exit(1);
     }
 };
