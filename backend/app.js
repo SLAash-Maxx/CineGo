@@ -1,5 +1,6 @@
 const express = require("express");
 const cors = require("cors");
+const movieRoutes = require("./routes/movieRoutes");
 
 const app = express();
 
@@ -21,5 +22,7 @@ app.get("/api/health", (req, res) => {
         message: "CineGo API is running"
     });
 });
+
+app.use("/api/movies", movieRoutes);
 
 module.exports = app;
