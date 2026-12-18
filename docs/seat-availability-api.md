@@ -63,7 +63,7 @@ GET /api/seats/availability/507f1f77bcf86cd799439011
 |-------|-------------|
 | available | Seat is available for selection |
 | booked | Seat has a booking for the selected showtime |
-| held | Seat has an unexpired temporary reservation |
+| held | Seat has an active temporary hold or a protected held reservation |
 | unavailable | Physical seat is disabled |
 
 ## 7. Validation Rules
@@ -74,7 +74,10 @@ GET /api/seats/availability/507f1f77bcf86cd799439011
 - Reject showtimes that have already started.
 - Validate the associated hall reference.
 - Verify that the hall exists and is active.
-- Ignore expired temporary reservations.
+- Ignore expired temporary holds that are not linked to a booking.
+- Treat booking-linked held reservations as held, even when their expiry time has passed.
+- Treat held reservations with null or missing expiry timestamps as held.
+- Protect booked reservations from automatic expiry cleanup.
 - Filter reservations by the selected showtime.
 - Exclude private customer and booking information.
 
@@ -116,6 +119,9 @@ Integration tests cover:
 - Missing showtimes
 - Cancelled showtimes
 - Inactive halls
+- Expired booking-linked reservations remain held.
+- Held reservations with null expiry remain held.
+- Held reservations with missing expiry remain held.
 - Available seats
 - Booked seats
 - Active temporary reservations
@@ -142,3 +148,26 @@ confirmation and cancellation.
 Seat availability represents the current database state.
 Booking confirmation must independently validate seat
 availability and prevent duplicate bookings atomically.
+
+
+## 13. Real-Time Availability Updates
+
+The Seat Management backend supports Socket.IO
+notifications for successful seat holds, releases
+and automatic expiry cleanup.
+
+Clients can subscribe to a showtime room using
+the showtime:join event.
+
+When a seats:updated notification is received,
+the frontend should refresh the seat availability
+REST endpoint.
+
+Socket.IO notifications do not replace database
+validation or booking transaction requirements.
+
+See seat-realtime-api.md for event contracts,
+security limits and frontend integration guidance.
+
+Frontend integration and shared booking lifecycle
+integration remain pending.

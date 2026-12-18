@@ -352,6 +352,7 @@ set RUN_SEAT_HOLD_TESTS=1
 set RUN_SEAT_RELEASE_TESTS=1
 set RUN_SEAT_EXPIRY_TESTS=1
 set RUN_SEAT_CONTROLLER_TESTS=1
+set RUN_SEAT_REALTIME_TESTS=1
 npm --prefix backend test
 ```
 
@@ -432,36 +433,40 @@ The booking lifecycle integration is not yet verified.
 - [ ] Verify hallId, startTime and status fields.
 - [ ] Test seat availability using actual shared module records.
 
-## 16. Pending Socket.IO Integration
+## 16. Socket.IO Integration
 
-Status: PENDING
+Status: BACKEND IMPLEMENTED AND TESTED
 
-Planned real-time functionality:
-
-- [ ] Implement showtime room subscriptions.
-- [ ] Support showtime:join and showtime:leave.
-- [ ] Broadcast seats:updated after successful seat holds.
-- [ ] Broadcast seats:updated after successful seat releases.
-- [ ] Broadcast updates after expiry cleanup.
+- [x] Implement showtime room subscriptions.
+- [x] Support showtime:join and showtime:leave.
+- [x] Broadcast seats:updated after successful seat holds.
+- [x] Broadcast seats:updated after successful seat releases.
+- [x] Broadcast updates after expiry cleanup.
+- [x] Prevent exposure of private customer information in seat update payloads.
+- [x] Test simultaneous customer sessions.
+- [x] Implement connection-level security limits.
 - [ ] Coordinate booking confirmation and cancellation events.
-- [ ] Prevent exposure of private customer information.
-- [ ] Test simultaneous customer sessions.
+- [ ] Complete frontend Socket.IO integration.
 
-Socket.IO seat update broadcasting is not implemented
-as part of Day 06.
+See seat-realtime-api.md for the current event contracts.
 
 ## 17. Remaining Runtime Verification
 
-- [ ] Verify the actual backend replica set connection.
+- [x] Verify local backend replica set configuration and startup.
+- [x] Verify backend health API.
+- [x] Verify scheduler startup.
+- [x] Verify actual periodic expiry cleanup in an isolated process.
+- [x] Complete backend real-time seat updates.
 - [ ] Verify required unique indexes in the application database.
-- [ ] Verify automatic expiry deletion on the running server.
+- [ ] Verify automatic expiry deletion on the running application server.
 - [ ] Verify scheduler lifecycle and server shutdown behavior.
 - [ ] Complete authentication integration.
 - [ ] Complete booking integration.
-- [ ] Complete real-time seat updates.
 - [ ] Integrate customer seat selection frontend.
 - [ ] Integrate admin seat management frontend.
 - [ ] Complete end-to-end system testing.
+
+See seat-runtime-verification.md for runtime evidence.
 
 ## 18. Day 06 Implementation History
 
@@ -477,15 +482,20 @@ as part of Day 06.
 
 ## 19. Milestone Summary
 
-Day 06 implements and validates the core seat reservation
+Day 06 implemented and validated the core seat reservation
 backend services, controllers, temporary route protection
-and expiry management.
+and expiry management with 143 passing tests.
 
-The latest full regression suite contains 143 passing tests.
+Day 07 extended the module with Socket.IO real-time updates,
+security controls and runtime verification.
 
-Authentication, shared booking integration, runtime
-configuration, Socket.IO updates and frontend integration
+The latest full regression suite contains 209 passing tests.
+
+Authentication, shared booking integration, frontend
+integration and full application end-to-end verification
 remain pending.
 
-Completion of Day 06 does not represent completion of
-the entire Seat Management module.
+See seat-realtime-api.md for Day 07 event contracts.
+
+Completion of these milestones does not represent
+completion of the entire Seat Management module.
