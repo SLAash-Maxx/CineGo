@@ -1,4 +1,8 @@
 const {
+    emitSeatUpdate
+} = require("../sockets/seatEvents");
+
+const {
     holdSeats,
     SeatHoldError
 } = require("../services/seatHoldService");
@@ -18,6 +22,15 @@ const holdSelectedSeats = async (req, res) => {
             userId,
             req.body
         );
+
+        if (result.success) {
+
+            emitSeatUpdate(
+                req.app.get("io"),
+                result.data.showtimeId,
+                "hold"
+            );
+        }
 
         return res.status(200).json(result);
 

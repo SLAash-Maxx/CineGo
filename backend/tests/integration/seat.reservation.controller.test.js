@@ -488,4 +488,152 @@ describeDB("Seat Reservation Controller Integration Tests", function () {
         );
     });
 
+
+    // REAL-TIME SEAT HOLD EVENT TESTS
+
+    describe("Real-time seat hold updates", function () {
+
+        let events;
+
+        beforeEach(function () {
+
+            events = [];
+
+            testApp.set("io", {
+
+                to(room) {
+
+                    return {
+                        emit(event, payload) {
+
+                            events.push({
+                                room,
+                                event,
+                                payload
+                            });
+                        }
+                    };
+                }
+            });
+        });
+
+        afterEach(function () {
+            testApp.set("io", undefined);
+        });
+
+        it("should broadcast a successful seat hold to the correct room", async function () {
+
+            const response = await hold(
+                userId,
+                requestData([seatA])
+            );
+
+            assert.equal(response.status, 200);
+
+            assert.deepEqual(events, [
+                {
+                    room: `showtime:${showtimeId}`,
+                    event: "seats:updated",
+                    payload: {
+                        showtimeId: String(showtimeId),
+                        reason: "hold"
+                    }
+                }
+            ]);
+
+            const reservation =
+                await findReservation(seatA);
+
+            assert.ok(reservation);
+            assert.equal(reservation.status, "held");
+        });
+
+        it("should not broadcast invalid hold requests", async function () {
+
+            const response = await hold(userId, {
+                showtimeId: String(showtimeId),
+                seatIds: ["invalid-seat"]
+            });
+
+            assert.equal(response.status, 400);
+            assert.equal(events.length, 0);
+        });
+
+        it("should not broadcast unauthenticated hold requests", async function () {
+
+            const response = await request(testApp)
+                .post("/api/seats/hold")
+                .send(requestData([seatA]));
+
+            assert.equal(response.status, 401);
+            assert.equal(events.length, 0);
+        });
+
+        it("should not broadcast a conflicting seat hold", async function () {
+
+            const first = await hold(
+                userId,
+                requestData([seatA])
+            );
+
+            assert.equal(first.status, 200);
+            assert.equal(events.length, 1);
+
+            const second = await hold(
+                anotherUserId,
+                requestData([seatA])
+            );
+
+            assert.equal(second.status, 409);
+            assert.equal(events.length, 1);
+        });
+
+        it("should broadcast only once during concurrent double hold attempts", async function () {
+
+            const responses = await Promise.all([
+                hold(userId, requestData([seatA])),
+                hold(anotherUserId, requestData([seatA]))
+            ]);
+
+            const statuses = responses
+                .map(response => response.status)
+                .sort((a, b) => a - b);
+
+            assert.deepEqual(statuses, [200, 409]);
+            assert.equal(events.length, 1);
+        });
+
+        it("should preserve a successful reservation when broadcasting fails", async function () {
+
+            testApp.set("io", {
+                to() {
+                    throw new Error(
+                        "Simulated socket failure"
+                    );
+                }
+            });
+
+            const response = await hold(
+                userId,
+                requestData([seatA])
+            );
+
+            assert.equal(response.status, 200);
+            assert.equal(response.body.success, true);
+
+            const reservation =
+                await findReservation(seatA);
+
+            assert.ok(reservation);
+            assert.equal(reservation.status, "held");
+
+            assert.equal(
+                String(reservation.userId),
+                String(userId)
+            );
+        });
+
+    });
+
+
 });
