@@ -1,0 +1,236 @@
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import {
+    Film,
+    MapPin,
+    CalendarDays,
+    Clock,
+    Armchair,
+    ArrowLeft,
+    CreditCard
+} from "lucide-react";
+
+import { getCheckoutData } from "../services/bookingApi";
+import "./Checkout.css";
+
+function Checkout() {
+    const location = useLocation();
+
+    const [booking, setBooking] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        let active = true;
+
+        setLoading(true);
+        setError("");
+
+        getCheckoutData(location.state)
+            .then((data) => {
+                if (active) setBooking(data);
+            })
+            .catch((err) => {
+                if (active) setError(err.message);
+            })
+            .finally(() => {
+                if (active) setLoading(false);
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [location.state]);
+
+    const formatCurrency = (amount) =>
+        new Intl.NumberFormat("en-LK", {
+            style: "currency",
+            currency: "LKR"
+        }).format(amount);
+
+    if (loading) {
+        return (
+            <section className="bk-checkout">
+                <p role="status">Loading checkout...</p>
+            </section>
+        );
+    }
+
+    if (error || !booking) {
+        return (
+            <section className="bk-checkout">
+                <div className="bk-card">
+                    <h2>Checkout unavailable</h2>
+                    <p role="alert">
+                        {error || "No booking selected."}
+                    </p>
+                    <Link to="/showtimes">
+                        Browse showtimes
+                    </Link>
+                </div>
+            </section>
+        );
+    }
+
+    const seatCount = booking.selectedSeats.length;
+    const totalAmount = seatCount * booking.ticketPrice;
+
+    const showDate = new Date(
+        booking.startTime
+    ).toLocaleDateString("en-LK", {
+        dateStyle: "full",
+        timeZone: "Asia/Colombo"
+    });
+
+    const showTime = new Date(
+        booking.startTime
+    ).toLocaleTimeString("en-LK", {
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "Asia/Colombo"
+    });
+
+    return (
+        <section className="bk-checkout">
+
+            <Link
+                className="bk-back"
+                to={`/seats?showtimeId=${booking.showtimeId}`}
+            >
+                <ArrowLeft size={18} />
+                Back to seat selection
+            </Link>
+
+            <header className="bk-heading">
+                <span>COMPLETE YOUR BOOKING</span>
+                <h1>Checkout</h1>
+                <p>
+                    Review your movie and selected seats
+                    before continuing.
+                </p>
+            </header>
+
+            <div className="bk-progress">
+                <span>1. Showtime</span>
+                <span>2. Seats</span>
+                <span className="bk-current">
+                    3. Checkout
+                </span>
+                <span>4. Confirmation</span>
+            </div>
+
+            <div className="bk-grid">
+
+                <div className="bk-card">
+                    <h2>Booking Details</h2>
+
+                    <div className="bk-movie">
+                        <div className="bk-movie-icon">
+                            <Film size={36} />
+                        </div>
+
+                        <div>
+                            <h2>{booking.movie.title}</h2>
+                            <p>
+                                {booking.movie.language}
+                                {" | "}
+                                {booking.movie.duration} min
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="bk-detail">
+                        <MapPin size={20} />
+                        <div>
+                            <small>Cinema & Hall</small>
+                            <strong>
+                                {booking.cinema.name}
+                            </strong>
+                            <p>
+                                {booking.hall.name}
+                                {" | "}
+                                {booking.hall.screenType}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="bk-detail">
+                        <CalendarDays size={20} />
+                        <div>
+                            <small>Date</small>
+                            <strong>{showDate}</strong>
+                        </div>
+                    </div>
+
+                    <div className="bk-detail">
+                        <Clock size={20} />
+                        <div>
+                            <small>Showtime</small>
+                            <strong>{showTime}</strong>
+                        </div>
+                    </div>
+
+                    <div className="bk-detail">
+                        <Armchair size={20} />
+                        <div>
+                            <small>Selected Seats</small>
+
+                            <div className="bk-seats">
+                                {booking.selectedSeats.map(
+                                    (seat) => (
+                                        <span key={seat._id}>
+                                            {seat.row}
+                                            {seat.seatNumber}
+                                        </span>
+                                    )
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <aside className="bk-card bk-summary">
+                    <h2>Order Summary</h2>
+
+                    <div className="bk-price-row">
+                        <span>Ticket price</span>
+                        <strong>
+                            {formatCurrency(
+                                booking.ticketPrice
+                            )}
+                        </strong>
+                    </div>
+
+                    <div className="bk-price-row">
+                        <span>Number of tickets</span>
+                        <strong>{seatCount}</strong>
+                    </div>
+
+                    <div className="bk-total">
+                        <span>Total Amount</span>
+                        <strong>
+                            {formatCurrency(totalAmount)}
+                        </strong>
+                    </div>
+
+                    <button
+                        className="bk-payment-button"
+                        type="button"
+                        disabled
+                    >
+                        <CreditCard size={20} />
+                        Continue to Payment
+                    </button>
+
+                    <p className="bk-note">
+                        Payment will be available after
+                        checkout integration.
+                    </p>
+                </aside>
+
+            </div>
+        </section>
+    );
+}
+
+export default Checkout;

@@ -9,6 +9,7 @@ import CustomerLayout from "./layouts/CustomerLayout";
 import Placeholder from "./components/Placeholder";
 import ShowtimeManagement from "./modules/showtimes/admin/ShowtimeManagement";
 import ShowtimeBrowser from "./modules/showtimes/customer/ShowtimeBrowser";
+import Checkout from "./modules/bookings/customer/Checkout";
 
 function App() {
     return (
@@ -44,8 +45,7 @@ function App() {
                     } />
 
                     <Route path="booking" element={
-                        <Placeholder title="Booking"
-                            description="Booking Management" />
+                        <Checkout />
                     } />
 
                     <Route path="my-bookings" element={
