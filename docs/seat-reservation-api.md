@@ -1,6 +1,14 @@
 
 # CineGo - Seat Reservation API
 
+> **Day 07 Update:** This document records the Day 06
+> implementation milestone and its historical test results.
+> Socket.IO real-time seat updates have since been implemented.
+> The latest regression suite contains 209 passing tests.
+> See [Seat Real-Time API](seat-realtime-api.md) and
+> [Runtime Verification](seat-runtime-verification.md)
+> for the latest implementation status and evidence.
+
 ## 1. Overview
 
 The Seat Reservation module manages temporary seat holds,
