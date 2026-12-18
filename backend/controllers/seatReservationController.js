@@ -67,6 +67,16 @@ const releaseSelectedSeats = async (req, res) => {
             userId,
             req.body
         );
+        if (
+            result.success &&
+            result.data.releasedSeats > 0
+        ) {
+            emitSeatUpdate(
+                req.app.get("io"),
+                result.data.showtimeId,
+                "release"
+            );
+        }
 
         return res.status(200).json(result);
 

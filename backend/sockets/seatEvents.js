@@ -21,7 +21,7 @@ function emitSeatUpdate(
             return false;
         }
 
-        if (reason !== "hold") {
+        if (!["hold", "release"].includes(reason)) {
             return false;
         }
 

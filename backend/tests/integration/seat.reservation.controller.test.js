@@ -636,4 +636,313 @@ describeDB("Seat Reservation Controller Integration Tests", function () {
     });
 
 
+    // REAL-TIME SEAT RELEASE EVENT TESTS
+
+    describe("Real-time seat release updates", function () {
+
+        let events;
+
+        beforeEach(function () {
+
+            events = [];
+
+            testApp.set("io", {
+                to(room) {
+                    return {
+                        emit(event, payload) {
+                            events.push({
+                                room,
+                                event,
+                                payload
+                            });
+                        }
+                    };
+                }
+            });
+        });
+
+        afterEach(function () {
+            testApp.set("io", undefined);
+        });
+
+        async function prepareHold(
+            owner = userId,
+            seats = [seatA]
+        ) {
+
+            const response = await hold(
+                owner,
+                requestData(seats)
+            );
+
+            assert.equal(response.status, 200);
+
+            // Ignore events from test preparation.
+            events.length = 0;
+        }
+
+        it("should broadcast a successful seat release to the correct room", async function () {
+
+            await prepareHold();
+
+            const response = await release(
+                userId,
+                requestData([seatA])
+            );
+
+            assert.equal(response.status, 200);
+            assert.equal(
+                response.body.data.releasedSeats,
+                1
+            );
+
+            assert.deepEqual(events, [
+                {
+                    room: `showtime:${showtimeId}`,
+                    event: "seats:updated",
+                    payload: {
+                        showtimeId: String(showtimeId),
+                        reason: "release"
+                    }
+                }
+            ]);
+
+            assert.equal(
+                await findReservation(seatA),
+                null
+            );
+        });
+
+        it("should broadcast only once when releasing multiple seats", async function () {
+
+            await prepareHold(
+                userId,
+                [seatA, seatB]
+            );
+
+            const response = await release(
+                userId,
+                requestData([seatA, seatB])
+            );
+
+            assert.equal(response.status, 200);
+            assert.equal(
+                response.body.data.releasedSeats,
+                2
+            );
+
+            assert.equal(events.length, 1);
+            assert.equal(
+                events[0].payload.reason,
+                "release"
+            );
+        });
+
+        it("should not broadcast when no seats are released", async function () {
+
+            const response = await release(
+                userId,
+                requestData([seatA])
+            );
+
+            assert.equal(response.status, 200);
+            assert.equal(
+                response.body.data.releasedSeats,
+                0
+            );
+
+            assert.equal(events.length, 0);
+        });
+
+        it("should not broadcast when releasing another user's seat", async function () {
+
+            await prepareHold(anotherUserId);
+
+            const response = await release(
+                userId,
+                requestData([seatA])
+            );
+
+            assert.equal(response.status, 200);
+            assert.equal(
+                response.body.data.releasedSeats,
+                0
+            );
+
+            assert.equal(events.length, 0);
+            assert.ok(await findReservation(seatA));
+        });
+
+        it("should not broadcast invalid release requests", async function () {
+
+            const response = await release(
+                userId,
+                {
+                    showtimeId: String(showtimeId),
+                    seatIds: []
+                }
+            );
+
+            assert.equal(response.status, 400);
+            assert.equal(events.length, 0);
+        });
+
+        it("should not broadcast unauthenticated release requests", async function () {
+
+            await prepareHold();
+
+            const response = await request(testApp)
+                .post("/api/seats/release")
+                .send(requestData([seatA]));
+
+            assert.equal(response.status, 401);
+            assert.equal(events.length, 0);
+
+            assert.ok(await findReservation(seatA));
+        });
+
+        it("should not broadcast repeated release requests", async function () {
+
+            await prepareHold();
+
+            const first = await release(
+                userId,
+                requestData([seatA])
+            );
+
+            assert.equal(first.status, 200);
+            assert.equal(events.length, 1);
+
+            const second = await release(
+                userId,
+                requestData([seatA])
+            );
+
+            assert.equal(second.status, 200);
+            assert.equal(
+                second.body.data.releasedSeats,
+                0
+            );
+
+            assert.equal(events.length, 1);
+        });
+
+        it("should preserve a successful release when broadcasting fails", async function () {
+
+            await prepareHold();
+
+            testApp.set("io", {
+                to() {
+                    throw new Error(
+                        "Simulated release broadcast failure"
+                    );
+                }
+            });
+
+            const response = await release(
+                userId,
+                requestData([seatA])
+            );
+
+            assert.equal(response.status, 200);
+            assert.equal(response.body.success, true);
+
+            assert.equal(
+                response.body.data.releasedSeats,
+                1
+            );
+
+            assert.equal(
+                await findReservation(seatA),
+                null
+            );
+        });
+
+        it("should broadcast partial releases while protecting other users' seats", async function () {
+
+            await prepareHold(userId, [seatA]);
+
+            await prepareHold(
+                anotherUserId,
+                [seatB]
+            );
+
+            const response = await release(
+                userId,
+                requestData([seatA, seatB])
+            );
+
+            assert.equal(response.status, 200);
+
+            assert.equal(
+                response.body.data.releasedSeats,
+                1
+            );
+
+            assert.equal(
+                response.body.data.notReleasedSeats,
+                1
+            );
+
+            assert.equal(events.length, 1);
+
+            assert.equal(
+                events[0].payload.reason,
+                "release"
+            );
+
+            assert.equal(
+                await findReservation(seatA),
+                null
+            );
+
+            const protectedSeat =
+                await findReservation(seatB);
+
+            assert.ok(protectedSeat);
+
+            assert.equal(
+                String(protectedSeat.userId),
+                String(anotherUserId)
+            );
+        });
+
+        it("should not broadcast when attempting to release a booked seat", async function () {
+
+            await SeatReservation.create({
+                showtimeId,
+                seatId: seatA._id,
+                userId,
+                status: "booked",
+                expiresAt: null
+            });
+
+            const response = await release(
+                userId,
+                requestData([seatA])
+            );
+
+            assert.equal(response.status, 200);
+
+            assert.equal(
+                response.body.data.releasedSeats,
+                0
+            );
+
+            assert.equal(events.length, 0);
+
+            const reservation =
+                await findReservation(seatA);
+
+            assert.ok(reservation);
+            assert.equal(
+                reservation.status,
+                "booked"
+            );
+        });
+
+    });
+
+
+
 });
