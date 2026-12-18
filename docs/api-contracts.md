@@ -200,3 +200,9 @@ be sent to authorized users or admins.
 12. Register specific routes before dynamic ID routes.
 13. Release expired seat holds safely.
 14. Prevent deletion of referenced records.
+
+## 15. Showtime Management Details (Member 4)
+
+See [showtime-management.md](./showtime-management.md) for request fields, query filters, UTC/Sri Lanka time handling, overlap rules, cancellation semantics and integration dependencies.
+
+Showtime writes use the admin JWT contract. `DELETE /showtimes/:id` is a soft cancellation and preserves historical references. It does not physically remove the record.
