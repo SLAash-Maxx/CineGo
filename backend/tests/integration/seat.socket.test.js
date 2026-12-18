@@ -7,7 +7,11 @@ const { io: createClient } = require("socket.io-client");
 
 const {
     registerSeatSocket,
-    getShowtimeRoom
+    getShowtimeRoom,
+    MAX_SHOWTIME_ROOMS,
+    MAX_REQUESTS,
+    RATE_WINDOW_MS,
+    MAX_PENDING_OPERATIONS
 } = require("../../sockets/seatSocket");
 
 describe("Seat Socket.IO Room Integration Tests", function () {
@@ -25,6 +29,7 @@ describe("Seat Socket.IO Room Integration Tests", function () {
     let io;
     let url;
     let clients;
+    let socketOptions;
 
     async function validateShowtime(id) {
 
@@ -107,6 +112,7 @@ describe("Seat Socket.IO Room Integration Tests", function () {
     beforeEach(async function () {
 
         clients = [];
+        socketOptions = {};
 
         server = http.createServer();
 
@@ -119,8 +125,9 @@ describe("Seat Socket.IO Room Integration Tests", function () {
             registerSeatSocket(socket, {
                 validateShowtime,
                 logger: {
-                    error: () => {}
-                }
+                    error: () => { }
+                },
+                ...socketOptions
             });
         });
 
@@ -353,4 +360,251 @@ describe("Seat Socket.IO Room Integration Tests", function () {
         assert.equal(results[1].success, true);
         assert.equal(roomMembers(SHOWTIME_A), undefined);
     });
+
+
+    describe("Socket.IO security and validation", function () {
+
+        it("should use the expected default security limits", function () {
+
+            assert.equal(MAX_SHOWTIME_ROOMS, 5);
+            assert.equal(MAX_REQUESTS, 30);
+            assert.equal(RATE_WINDOW_MS, 10000);
+            assert.equal(MAX_PENDING_OPERATIONS, 10);
+        });
+
+        it("should reject non-object payloads", async function () {
+
+            const client = await connectClient();
+
+            const result = await request(
+                client,
+                "showtime:join",
+                SHOWTIME_A
+            );
+
+            assert.equal(result.success, false);
+            assert.equal(roomMembers(SHOWTIME_A), undefined);
+        });
+
+        it("should reject array payloads", async function () {
+
+            const client = await connectClient();
+
+            const result = await request(
+                client,
+                "showtime:join",
+                [SHOWTIME_A]
+            );
+
+            assert.equal(result.success, false);
+        });
+
+        it("should reject unexpected payload fields", async function () {
+
+            const client = await connectClient();
+
+            const result = await request(
+                client,
+                "showtime:join",
+                {
+                    showtimeId: SHOWTIME_A,
+                    role: "admin"
+                }
+            );
+
+            assert.equal(result.success, false);
+            assert.equal(roomMembers(SHOWTIME_A), undefined);
+        });
+
+        it("should enforce the maximum showtime room limit", async function () {
+
+            socketOptions.maxRooms = 1;
+
+            const client = await connectClient();
+
+            const first = await join(client, SHOWTIME_A);
+            const second = await join(client, SHOWTIME_B);
+
+            assert.equal(first.success, true);
+            assert.equal(second.success, false);
+
+            assert.equal(
+                second.message,
+                "Maximum showtime room limit reached"
+            );
+
+            assert.equal(roomMembers(SHOWTIME_B), undefined);
+        });
+
+        it("should allow repeated joins at the room limit", async function () {
+
+            socketOptions.maxRooms = 1;
+
+            const client = await connectClient();
+
+            await join(client, SHOWTIME_A);
+
+            const result = await join(client, SHOWTIME_A);
+
+            assert.equal(result.success, true);
+            assert.equal(roomMembers(SHOWTIME_A).size, 1);
+        });
+
+        it("should allow joining another room after leaving", async function () {
+
+            socketOptions.maxRooms = 1;
+
+            const client = await connectClient();
+
+            await join(client, SHOWTIME_A);
+            await leave(client, SHOWTIME_A);
+
+            const result = await join(client, SHOWTIME_B);
+
+            assert.equal(result.success, true);
+            assert.equal(roomMembers(SHOWTIME_A), undefined);
+
+            assert.equal(
+                roomMembers(SHOWTIME_B).has(client.id),
+                true
+            );
+        });
+
+        it("should rate limit excessive join and leave requests", async function () {
+
+            socketOptions.maxRequests = 2;
+
+            const client = await connectClient();
+
+            const first = await join(client, SHOWTIME_A);
+            const second = await leave(client, SHOWTIME_A);
+            const third = await join(client, SHOWTIME_B);
+
+            assert.equal(first.success, true);
+            assert.equal(second.success, true);
+            assert.equal(third.success, false);
+
+            assert.equal(
+                third.message,
+                "Too many seat requests. Please try again later"
+            );
+        });
+
+        it("should count invalid requests towards the rate limit", async function () {
+
+            socketOptions.maxRequests = 2;
+
+            const client = await connectClient();
+
+            await join(client, "invalid-id");
+            await join(client, "another-invalid-id");
+
+            const result = await join(client, SHOWTIME_A);
+
+            assert.equal(result.success, false);
+
+            assert.equal(
+                result.message,
+                "Too many seat requests. Please try again later"
+            );
+        });
+
+        it("should allow requests after the rate limit window", async function () {
+
+            let currentTime = 100000;
+
+            socketOptions.maxRequests = 1;
+            socketOptions.rateWindowMs = 10000;
+            socketOptions.now = () => currentTime;
+
+            const client = await connectClient();
+
+            await join(client, SHOWTIME_A);
+
+            const blocked = await leave(client, SHOWTIME_A);
+
+            assert.equal(blocked.success, false);
+
+            currentTime += 10000;
+
+            const allowed = await leave(client, SHOWTIME_A);
+
+            assert.equal(allowed.success, true);
+            assert.equal(roomMembers(SHOWTIME_A), undefined);
+        });
+
+        it("should isolate rate limits between connections", async function () {
+
+            socketOptions.maxRequests = 1;
+
+            const first = await connectClient();
+            const second = await connectClient();
+
+            await join(first, SHOWTIME_A);
+
+            const blocked = await join(first, SHOWTIME_B);
+            const allowed = await join(second, SHOWTIME_B);
+
+            assert.equal(blocked.success, false);
+            assert.equal(allowed.success, true);
+        });
+
+        it("should reject requests when the pending queue is full", async function () {
+
+            socketOptions.maxPending = 1;
+
+            let finishValidation;
+            let notifyStarted;
+
+            const started = new Promise(resolve => {
+                notifyStarted = resolve;
+            });
+
+            socketOptions.validateShowtime = async id => {
+
+                await new Promise(resolve => {
+
+                    finishValidation = resolve;
+                    notifyStarted();
+
+                });
+
+                return {
+                    success: true,
+                    data: { _id: id }
+                };
+            };
+
+            const client = await connectClient();
+
+            const first = join(client, SHOWTIME_A);
+
+            await started;
+
+            try {
+
+                const second = await join(client, SHOWTIME_B);
+
+                assert.equal(second.success, false);
+
+                assert.equal(
+                    second.message,
+                    "Too many pending seat requests"
+                );
+
+            } finally {
+
+                finishValidation();
+                await first;
+            }
+
+            assert.equal(roomMembers(SHOWTIME_B), undefined);
+
+            const released = await leave(client, SHOWTIME_A);
+
+            assert.equal(released.success, true);
+        });
+
+    });
+
 });
