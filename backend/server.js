@@ -1,3 +1,4 @@
+
 require("dotenv").config();
 
 const http = require("http");
@@ -9,6 +10,10 @@ const connectDB = require("./config/db");
 const {
     createSeatExpiryScheduler
 } = require("./services/seatExpiryScheduler");
+
+const {
+    registerSeatSocket
+} = require("./sockets/seatSocket");
 
 const server = http.createServer(app);
 
@@ -26,7 +31,10 @@ const io = new Server(server, {
 app.set("io", io);
 
 io.on("connection", (socket) => {
+
     console.log("Client connected:", socket.id);
+
+    registerSeatSocket(socket);
 
     socket.on("disconnect", () => {
         console.log("Client disconnected:", socket.id);
@@ -43,10 +51,13 @@ server.once("close", () => {
 });
 
 const startServer = async () => {
+
     try {
+
         await connectDB();
 
         server.listen(PORT, () => {
+
             console.log(
                 `CineGo server running on port ${PORT}`
             );
