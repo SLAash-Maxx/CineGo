@@ -7,6 +7,8 @@ import {
 import AdminLayout from "./layouts/AdminLayout";
 import CustomerLayout from "./layouts/CustomerLayout";
 import Placeholder from "./components/Placeholder";
+import ShowtimeManagement from "./modules/showtimes/admin/ShowtimeManagement";
+import ShowtimeBrowser from "./modules/showtimes/customer/ShowtimeBrowser";
 
 function App() {
     return (
@@ -33,8 +35,7 @@ function App() {
                     } />
 
                     <Route path="showtimes" element={
-                        <Placeholder title="Showtimes"
-                            description="Showtime Management" />
+                        <ShowtimeBrowser />
                     } />
 
                     <Route path="seats" element={
@@ -90,8 +91,7 @@ function App() {
                     } />
 
                     <Route path="showtimes" element={
-                        <Placeholder title="Showtime Management"
-                            description="Member 4 Module" />
+                        <ShowtimeManagement />
                     } />
 
                     <Route path="seats" element={
