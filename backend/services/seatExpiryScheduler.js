@@ -1,11 +1,17 @@
+
 const {
     cleanupExpiredHolds
 } = require("./seatExpiryService");
+
+const {
+    emitSeatUpdate
+} = require("../sockets/seatEvents");
 
 const CLEANUP_INTERVAL = 60 * 1000;
 
 function createSeatExpiryScheduler({
     cleanup = cleanupExpiredHolds,
+    io = null,
     intervalMs = CLEANUP_INTERVAL,
     logger = console,
     setIntervalFn = setInterval,
@@ -25,14 +31,31 @@ function createSeatExpiryScheduler({
         running = true;
 
         try {
+
             const result = await cleanup();
 
             const deletedCount = result.data.deletedCount;
 
-            if (deletedCount > 0) {
+            if (result.success && deletedCount > 0) {
+
                 logger.log(
                     `Expired seat holds released: ${deletedCount}`
                 );
+
+                const affectedShowtimeIds = new Set(
+                    result.data.affectedShowtimeIds || []
+                );
+
+                // Broadcast only after successful cleanup.
+                for (const showtimeId of affectedShowtimeIds) {
+
+                    emitSeatUpdate(
+                        io,
+                        showtimeId,
+                        "expiry",
+                        logger
+                    );
+                }
             }
 
         } catch (error) {
@@ -51,7 +74,6 @@ function createSeatExpiryScheduler({
 
     function start() {
 
-        // Prevent duplicate schedulers
         if (timer !== null) {
             return;
         }
@@ -65,7 +87,6 @@ function createSeatExpiryScheduler({
             timer.unref();
         }
 
-        // Run cleanup immediately after startup
         return runCleanup();
     }
 

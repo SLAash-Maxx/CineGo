@@ -448,4 +448,144 @@ describeDB("Seat Expiry Integration Tests", function () {
             reservation.expiresAt.getTime() > Date.now()
         );
     });
+
+
+    // REAL-TIME EXPIRY DATA TESTS
+
+    describe("Real-time expiry cleanup data", function () {
+
+        it("should return the affected showtime ID", async function () {
+
+            await createReservation(seatA);
+
+            const result = await cleanupExpiredHolds(cutoff);
+
+            assert.equal(result.data.deletedCount, 1);
+
+            assert.deepEqual(
+                result.data.affectedShowtimeIds,
+                [String(showtimeId)]
+            );
+        });
+
+        it("should return unique showtime IDs for multiple expired seats", async function () {
+
+            await createReservation(seatA);
+            await createReservation(seatB);
+
+            const result = await cleanupExpiredHolds(cutoff);
+
+            assert.equal(result.data.deletedCount, 2);
+
+            assert.deepEqual(
+                result.data.affectedShowtimeIds,
+                [String(showtimeId)]
+            );
+        });
+
+        it("should return all affected showtimes", async function () {
+
+            const secondShowtimeId = objectId();
+
+            await createReservation(seatA);
+
+            await createReservation(seatB, {
+                showtimeId: secondShowtimeId
+            });
+
+            const result = await cleanupExpiredHolds(cutoff);
+
+            assert.equal(result.data.deletedCount, 2);
+
+            assert.deepEqual(
+                result.data.affectedShowtimeIds,
+                [
+                    String(showtimeId),
+                    String(secondShowtimeId)
+                ].sort()
+            );
+        });
+
+        it("should not return showtimes containing only protected reservations", async function () {
+
+            const protectedShowtimeId = objectId();
+
+            await createReservation(seatA);
+
+            await createReservation(seatB, {
+                showtimeId: protectedShowtimeId,
+                bookingId: objectId()
+            });
+
+            const result = await cleanupExpiredHolds(cutoff);
+
+            assert.equal(result.data.deletedCount, 1);
+
+            assert.deepEqual(
+                result.data.affectedShowtimeIds,
+                [String(showtimeId)]
+            );
+
+            assert.ok(
+                await SeatReservation.findOne({
+                    showtimeId: protectedShowtimeId,
+                    seatId: seatB._id
+                })
+            );
+        });
+
+        it("should return no affected showtimes when nothing is deleted", async function () {
+
+            await createReservation(seatA, {
+                expiresAt: new Date(
+                    cutoff.getTime() + HOLD_DURATION
+                )
+            });
+
+            const result = await cleanupExpiredHolds(cutoff);
+
+            assert.equal(result.data.deletedCount, 0);
+
+            assert.deepEqual(
+                result.data.affectedShowtimeIds,
+                []
+            );
+        });
+
+        it("should report affected showtimes only for committed concurrent cleanup", async function () {
+
+            await createReservation(seatA);
+            await createReservation(seatB);
+
+            const results = await Promise.all([
+                cleanupExpiredHolds(cutoff),
+                cleanupExpiredHolds(cutoff),
+                cleanupExpiredHolds(cutoff)
+            ]);
+
+            const totalDeleted = results.reduce(
+                (total, result) =>
+                    total + result.data.deletedCount,
+                0
+            );
+
+            assert.equal(totalDeleted, 2);
+
+            const affectedIds = results.flatMap(
+                result => result.data.affectedShowtimeIds
+            );
+
+            assert.deepEqual(
+                affectedIds,
+                [String(showtimeId)]
+            );
+
+            assert.equal(
+                await SeatReservation.countDocuments({}),
+                0
+            );
+        });
+
+    });
+
 });

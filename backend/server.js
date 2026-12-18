@@ -44,7 +44,7 @@ io.on("connection", (socket) => {
 const PORT = process.env.PORT || 5000;
 
 const seatExpiryScheduler =
-    createSeatExpiryScheduler();
+    createSeatExpiryScheduler({ io });
 
 server.once("close", () => {
     seatExpiryScheduler.stop();
