@@ -7,6 +7,7 @@ import {
 import AdminLayout from "./layouts/AdminLayout";
 import CustomerLayout from "./layouts/CustomerLayout";
 import Placeholder from "./components/Placeholder";
+import AdminMoviesPage from "./modules/movies/admin/AdminMoviesPage";
 
 function App() {
     return (
@@ -68,7 +69,6 @@ function App() {
 
                 <Route path="/admin" element={<AdminLayout />}>
 
-
                     <Route index element={
                         <Placeholder title="Dashboard"
                             description="CineGo Administration" />
@@ -79,10 +79,7 @@ function App() {
                             description="Member 1 Module" />
                     } />
 
-                    <Route path="movies" element={
-                        <Placeholder title="Movie Management"
-                            description="Member 2 Module" />
-                    } />
+                    <Route path="movies" element={<AdminMoviesPage />} />
 
                     <Route path="cinemas" element={
                         <Placeholder title="Cinema & Hall Management"
