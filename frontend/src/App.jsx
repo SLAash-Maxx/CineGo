@@ -7,6 +7,7 @@ import {
 import AdminLayout from "./layouts/AdminLayout";
 import CustomerLayout from "./layouts/CustomerLayout";
 import Placeholder from "./components/Placeholder";
+import AdminCinemasPage from "./modules/cinemas/admin/AdminCinemasPage";
 
 function App() {
     return (
@@ -84,10 +85,7 @@ function App() {
                             description="Member 2 Module" />
                     } />
 
-                    <Route path="cinemas" element={
-                        <Placeholder title="Cinema & Hall Management"
-                            description="Member 3 Module" />
-                    } />
+                    <Route path="cinemas" element={<AdminCinemasPage />} />
 
                     <Route path="showtimes" element={
                         <Placeholder title="Showtime Management"

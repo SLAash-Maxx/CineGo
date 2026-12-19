@@ -1,0 +1,259 @@
+import { useEffect, useMemo, useState } from "react";
+import { Building2, RefreshCw, Search, X } from "lucide-react";
+import Button from "../../../components/ui/Button";
+import DataTable from "../../../components/ui/DataTable";
+import Input from "../../../components/ui/Input";
+import { extractApiError, getCinemas } from "../services/cinemaService";
+import "./AdminCinemasPage.css";
+
+function AdminCinemasPage() {
+    const [cinemas, setCinemas] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [search, setSearch] = useState("");
+    const [locationFilter, setLocationFilter] = useState("");
+    const [statusFilter, setStatusFilter] = useState("all");
+    const [activeQuery, setActiveQuery] = useState({
+        search: "",
+        location: "",
+        status: "all"
+    });
+    const [reloadTick, setReloadTick] = useState(0);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        const loadCinemas = async () => {
+            try {
+                const response = await getCinemas(activeQuery);
+                if (!cancelled) {
+                    setCinemas(Array.isArray(response?.data) ? response.data : []);
+                    setError("");
+                }
+            } catch (err) {
+                if (!cancelled) {
+                    setError(extractApiError(err, "Failed to load cinema branches."));
+                    setCinemas([]);
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            }
+        };
+
+        loadCinemas();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [activeQuery, reloadTick]);
+
+    const triggerRefresh = () => {
+        setLoading(true);
+        setError("");
+        setReloadTick((prev) => prev + 1);
+    };
+
+    const handleSearchSubmit = (event) => {
+        event.preventDefault();
+        setLoading(true);
+        setError("");
+        setActiveQuery({
+            search,
+            location: locationFilter,
+            status: statusFilter
+        });
+    };
+
+    const handleStatusChange = (event) => {
+        const nextStatus = event.target.value;
+        setStatusFilter(nextStatus);
+        setLoading(true);
+        setError("");
+        setActiveQuery((prev) => ({
+            ...prev,
+            status: nextStatus
+        }));
+    };
+
+    const handleResetFilters = () => {
+        setSearch("");
+        setLocationFilter("");
+        setStatusFilter("all");
+        setLoading(true);
+        setError("");
+        setActiveQuery({
+            search: "",
+            location: "",
+            status: "all"
+        });
+    };
+
+    const hasActiveFilters =
+        search.trim() !== "" ||
+        locationFilter.trim() !== "" ||
+        statusFilter !== "all";
+
+    const stats = useMemo(() => {
+        const total = cinemas.length;
+        const active = cinemas.filter((item) => item.status === "active").length;
+        const inactive = total - active;
+        return { total, active, inactive };
+    }, [cinemas]);
+
+    const columns = useMemo(
+        () => [
+            {
+                key: "name",
+                label: "Cinema Branch",
+                render: (row) => (
+                    <div className="cg-cinema-name-cell">
+                        <Building2 size={16} aria-hidden="true" />
+                        <span>{row.name}</span>
+                    </div>
+                )
+            },
+            {
+                key: "location",
+                label: "Location"
+            },
+            {
+                key: "address",
+                label: "Address"
+            },
+            {
+                key: "contactNumber",
+                label: "Contact Number"
+            },
+            {
+                key: "status",
+                label: "Status",
+                render: (row) => (
+                    <span
+                        className={`cg-status-badge cg-status-${row.status}`}
+                    >
+                        {row.status === "active" ? "Active" : "Inactive"}
+                    </span>
+                )
+            }
+        ],
+        []
+    );
+
+    return (
+        <section className="cg-admin-cinemas" aria-labelledby="admin-cinemas-heading">
+            <header className="cg-admin-cinemas-header">
+                <div>
+                    <h1 id="admin-cinemas-heading">Cinema &amp; Hall Management</h1>
+                    <p className="cg-admin-cinemas-subtitle">
+                        View, search, and manage CineGo cinema branches across Sri Lanka.
+                    </p>
+                </div>
+
+                <div className="cg-admin-cinemas-actions">
+                    <Button
+                        variant="secondary"
+                        onClick={triggerRefresh}
+                        disabled={loading}
+                    >
+                        <RefreshCw size={16} aria-hidden="true" />
+                        <span>Refresh</span>
+                    </Button>
+                </div>
+            </header>
+
+            <div className="cg-cinema-stats" aria-label="Cinema branch summary">
+                <div className="cg-stat-card">
+                    <span className="cg-stat-label">Matching Branches</span>
+                    <strong className="cg-stat-value">{stats.total}</strong>
+                </div>
+                <div className="cg-stat-card">
+                    <span className="cg-stat-label">Active</span>
+                    <strong className="cg-stat-value cg-stat-active">{stats.active}</strong>
+                </div>
+                <div className="cg-stat-card">
+                    <span className="cg-stat-label">Inactive</span>
+                    <strong className="cg-stat-value cg-stat-inactive">{stats.inactive}</strong>
+                </div>
+            </div>
+
+            <form
+                className="cg-cinema-filters"
+                onSubmit={handleSearchSubmit}
+                role="search"
+                aria-label="Filter cinema branches"
+            >
+                <div className="cg-filter-field">
+                    <Input
+                        label="Search"
+                        placeholder="Search by name, city, or address..."
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                    />
+                </div>
+
+                <div className="cg-filter-field">
+                    <Input
+                        label="Location"
+                        placeholder="e.g. Colombo, Kandy, Galle"
+                        value={locationFilter}
+                        onChange={(event) => setLocationFilter(event.target.value)}
+                    />
+                </div>
+
+                <div className="cg-filter-field cg-filter-select-group">
+                    <label htmlFor="cinema-status-filter">Status</label>
+                    <select
+                        id="cinema-status-filter"
+                        className="cg-select"
+                        value={statusFilter}
+                        onChange={handleStatusChange}
+                    >
+                        <option value="all">All statuses</option>
+                        <option value="active">Active only</option>
+                        <option value="inactive">Inactive only</option>
+                    </select>
+                </div>
+
+                <div className="cg-filter-buttons">
+                    <Button type="submit" variant="primary" disabled={loading}>
+                        <Search size={16} aria-hidden="true" />
+                        <span>Search</span>
+                    </Button>
+
+                    {hasActiveFilters && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={handleResetFilters}
+                            disabled={loading}
+                        >
+                            <X size={16} aria-hidden="true" />
+                            <span>Clear</span>
+                        </Button>
+                    )}
+                </div>
+            </form>
+
+            {error && (
+                <div className="cg-cinema-alert cg-cinema-alert-error" role="alert">
+                    <span>{error}</span>
+                    <Button variant="outline" onClick={triggerRefresh}>
+                        Retry
+                    </Button>
+                </div>
+            )}
+
+            {loading ? (
+                <div className="cg-cinema-loading" role="status" aria-live="polite">
+                    Loading cinema branches...
+                </div>
+            ) : (
+                <DataTable columns={columns} rows={cinemas} />
+            )}
+        </section>
+    );
+}
+
+export default AdminCinemasPage;
