@@ -1,3 +1,5 @@
+import { validateCheckoutData } from "../utils/checkoutValidation";
+
 export async function getCheckoutData(selection) {
     if (
         import.meta.env.DEV &&
@@ -6,8 +8,7 @@ export async function getCheckoutData(selection) {
         const { mockBookingData } = await import(
             "../mocks/bookingMockData"
         );
-
-        return mockBookingData;
+        return validateCheckoutData(mockBookingData);
     }
 
     if (!selection?.showtimeId || !selection?.seatIds?.length) {
