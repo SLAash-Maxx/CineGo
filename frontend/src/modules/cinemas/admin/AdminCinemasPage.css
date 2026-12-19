@@ -76,40 +76,52 @@
     border-radius: var(--border-radius);
     padding: 16px;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    grid-template-columns: 1.4fr 1fr 0.9fr auto;
     gap: 14px;
     align-items: end;
+}
+
+.cg-cinema-filters .cg-input-group {
+    margin-bottom: 0;
 }
 
 .cg-filter-select-group {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
 }
 
 .cg-filter-select-group label {
-    font-size: 0.9rem;
-    color: var(--text-secondary);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
 }
 
 .cg-select {
     width: 100%;
-    padding: 10px 12px;
+    padding: 12px 14px;
     border-radius: 8px;
     border: 1px solid var(--border);
     background: var(--background);
     color: var(--text);
+    outline: none;
 }
 
 .cg-select:focus {
-    outline: 2px solid var(--primary);
-    outline-offset: 1px;
+    border-color: var(--primary);
 }
 
 .cg-filter-buttons {
     display: flex;
     gap: 10px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    align-items: center;
+}
+
+@media (max-width: 900px) {
+    .cg-cinema-filters {
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    }
 }
 
 .cg-cinema-name-cell {
