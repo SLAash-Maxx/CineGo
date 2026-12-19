@@ -10,6 +10,8 @@ const CLIENT_URL =
 app.use(cors({ origin: CLIENT_URL }));
 app.use(express.json());
 
+app.use("/api/showtimes", require("./routes/showtimeRoutes"));
+
 app.get("/", (req, res) => {
     res.json({
         message: "CineGo Backend is running"
