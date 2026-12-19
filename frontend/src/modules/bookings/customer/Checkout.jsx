@@ -7,11 +7,11 @@ import {
     Clock,
     Armchair,
     ArrowLeft,
-    CreditCard
 } from "lucide-react";
-
+import BookingSummary from "../components/BookingSummary";
 import { getCheckoutData } from "../services/bookingApi";
 import "./Checkout.css";
+import { calculateBookingTotal } from "../utils/bookingPricing";
 
 function Checkout() {
     const location = useLocation();
@@ -42,12 +42,6 @@ function Checkout() {
         };
     }, [location.state]);
 
-    const formatCurrency = (amount) =>
-        new Intl.NumberFormat("en-LK", {
-            style: "currency",
-            currency: "LKR"
-        }).format(amount);
-
     if (loading) {
         return (
             <section className="bk-checkout">
@@ -72,8 +66,29 @@ function Checkout() {
         );
     }
 
-    const seatCount = booking.selectedSeats.length;
-    const totalAmount = seatCount * booking.ticketPrice;
+    let seatCount;
+    let totalAmount;
+
+    try {
+        seatCount = booking.selectedSeats.length;
+
+        totalAmount = calculateBookingTotal(
+            booking.ticketPrice,
+            seatCount
+        );
+    } catch (err) {
+        return (
+            <section className="bk-checkout">
+                <div className="bk-card">
+                    <h2>Invalid booking details</h2>
+                    <p role="alert">{err.message}</p>
+                    <Link to="/showtimes">
+                        Browse showtimes
+                    </Link>
+                </div>
+            </section>
+        );
+    }
 
     const showDate = new Date(
         booking.startTime
@@ -189,44 +204,11 @@ function Checkout() {
                     </div>
                 </div>
 
-                <aside className="bk-card bk-summary">
-                    <h2>Order Summary</h2>
-
-                    <div className="bk-price-row">
-                        <span>Ticket price</span>
-                        <strong>
-                            {formatCurrency(
-                                booking.ticketPrice
-                            )}
-                        </strong>
-                    </div>
-
-                    <div className="bk-price-row">
-                        <span>Number of tickets</span>
-                        <strong>{seatCount}</strong>
-                    </div>
-
-                    <div className="bk-total">
-                        <span>Total Amount</span>
-                        <strong>
-                            {formatCurrency(totalAmount)}
-                        </strong>
-                    </div>
-
-                    <button
-                        className="bk-payment-button"
-                        type="button"
-                        disabled
-                    >
-                        <CreditCard size={20} />
-                        Continue to Payment
-                    </button>
-
-                    <p className="bk-note">
-                        Payment will be available after
-                        checkout integration.
-                    </p>
-                </aside>
+                <BookingSummary
+                    ticketPrice={booking.ticketPrice}
+                    seatCount={seatCount}
+                    totalAmount={totalAmount}
+                />
 
             </div>
         </section>
