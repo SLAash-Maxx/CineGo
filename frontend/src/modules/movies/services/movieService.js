@@ -1,5 +1,14 @@
 import api from "../../../services/api";
 
+const getAuthHeaders = () => {
+    const token =
+        localStorage.getItem("token") ||
+        localStorage.getItem("cinego_token") ||
+        localStorage.getItem("authToken");
+
+    return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
 export const getMovies = async (filters = {}) => {
     const params = {};
 
@@ -25,5 +34,12 @@ export const getMovies = async (filters = {}) => {
 
 export const getMovieById = async (id) => {
     const response = await api.get(`/api/movies/${id}`);
+    return response.data?.data || null;
+};
+
+export const createMovie = async (movieData) => {
+    const response = await api.post("/api/movies", movieData, {
+        headers: getAuthHeaders()
+    });
     return response.data?.data || null;
 };

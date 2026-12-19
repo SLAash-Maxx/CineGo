@@ -13,6 +13,13 @@
     gap: 16px;
 }
 
+.admin-movies-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
 .admin-movies-title {
     margin: 0 0 6px 0;
     font-size: 1.6rem;
@@ -99,7 +106,7 @@
     background-color: #161922;
     border: 1px solid #292d38;
     border-radius: 12px;
-    padding: 20px;
+    padding: 16px 20px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -109,6 +116,11 @@
 
 .admin-movies-feedback-error {
     border-color: #e50914;
+    color: #ffffff;
+}
+
+.admin-movies-feedback-success {
+    border-color: #22c55e;
     color: #ffffff;
 }
 

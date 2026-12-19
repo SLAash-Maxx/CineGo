@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import DataTable from "../../../components/ui/DataTable";
 import Button from "../../../components/ui/Button";
 import Input from "../../../components/ui/Input";
-import { getMovies } from "../services/movieService";
+import { createMovie, getMovies } from "../services/movieService";
+import MovieFormModal from "./MovieFormModal";
 import "./AdminMoviesPage.css";
 
 const STATUS_LABELS = {
@@ -56,6 +57,8 @@ function AdminMoviesPage() {
     const [genreFilter, setGenreFilter] = useState("");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [statusMessage, setStatusMessage] = useState("");
+    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
     const loadMovies = useCallback(async () => {
         setLoading(true);
@@ -81,6 +84,12 @@ function AdminMoviesPage() {
     useEffect(() => {
         loadMovies();
     }, [loadMovies]);
+
+    const handleCreateMovie = async (payload) => {
+        const created = await createMovie(payload);
+        setStatusMessage(`Movie "${created?.title || payload.title}" created successfully.`);
+        await loadMovies();
+    };
 
     const availableGenres = useMemo(() => {
         const set = new Set();
@@ -189,13 +198,27 @@ function AdminMoviesPage() {
                         Movie Management
                     </h1>
                     <p className="admin-movies-subtitle">
-                        View, search, and filter all CineGo movies across statuses.
+                        View, search, filter, and add CineGo movies across statuses.
                     </p>
                 </div>
-                <Button variant="secondary" onClick={loadMovies} disabled={loading}>
-                    Refresh List
-                </Button>
+                <div className="admin-movies-header-actions">
+                    <Button variant="secondary" onClick={loadMovies} disabled={loading}>
+                        Refresh List
+                    </Button>
+                    <Button variant="primary" onClick={() => setIsCreateModalOpen(true)}>
+                        + Add Movie
+                    </Button>
+                </div>
             </div>
+
+            {statusMessage && (
+                <div className="admin-movies-feedback admin-movies-feedback-success" role="status">
+                    <span>{statusMessage}</span>
+                    <Button variant="outline" onClick={() => setStatusMessage("")}>
+                        Dismiss
+                    </Button>
+                </div>
+            )}
 
             <div className="admin-movies-stats">
                 <div className="admin-movies-stat-card">
@@ -285,6 +308,12 @@ function AdminMoviesPage() {
             )}
 
             {!loading && !error && <DataTable columns={columns} rows={movies} />}
+
+            <MovieFormModal
+                open={isCreateModalOpen}
+                onClose={() => setIsCreateModalOpen(false)}
+                onSubmit={handleCreateMovie}
+            />
         </section>
     );
 }
