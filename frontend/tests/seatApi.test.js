@@ -19,7 +19,9 @@ before(async () => {
     vite = await createServer({
         server: {
             middlewareMode: true,
-            watch: null
+            watch: null,
+            hmr: false,
+            ws: false
         },
         appType: "custom"
     });
