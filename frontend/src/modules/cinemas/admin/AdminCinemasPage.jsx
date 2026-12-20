@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Building2, RefreshCw, Search, X } from "lucide-react";
+import { Building2, Pencil, Plus, RefreshCw, Search, X } from "lucide-react";
 import Button from "../../../components/ui/Button";
 import DataTable from "../../../components/ui/DataTable";
 import Input from "../../../components/ui/Input";
+import CinemaFormModal from "../components/CinemaFormModal";
 import { extractApiError, getCinemas } from "../services/cinemaService";
 import "./AdminCinemasPage.css";
 
@@ -10,6 +11,7 @@ function AdminCinemasPage() {
     const [cinemas, setCinemas] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [statusMessage, setStatusMessage] = useState("");
     const [search, setSearch] = useState("");
     const [locationFilter, setLocationFilter] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
@@ -19,6 +21,12 @@ function AdminCinemasPage() {
         status: "all"
     });
     const [reloadTick, setReloadTick] = useState(0);
+    const [formState, setFormState] = useState({
+        open: false,
+        mode: "create",
+        cinema: null,
+        sessionKey: 0
+    });
 
     useEffect(() => {
         let cancelled = false;
@@ -53,6 +61,38 @@ function AdminCinemasPage() {
         setLoading(true);
         setError("");
         setReloadTick((prev) => prev + 1);
+    };
+
+    const handleOpenCreate = () => {
+        setFormState((prev) => ({
+            open: true,
+            mode: "create",
+            cinema: null,
+            sessionKey: prev.sessionKey + 1
+        }));
+    };
+
+    const handleOpenEdit = (cinema) => {
+        setFormState((prev) => ({
+            open: true,
+            mode: "edit",
+            cinema,
+            sessionKey: prev.sessionKey + 1
+        }));
+    };
+
+    const handleCloseModal = () => {
+        setFormState((prev) => ({ ...prev, open: false }));
+    };
+
+    const handleCinemaSaved = (savedCinema, mode) => {
+        const label = savedCinema?.name ? `"${savedCinema.name}"` : "Cinema branch";
+        setStatusMessage(
+            mode === "edit"
+                ? `${label} updated successfully.`
+                : `${label} created successfully.`
+        );
+        triggerRefresh();
     };
 
     const handleSearchSubmit = (event) => {
@@ -136,6 +176,23 @@ function AdminCinemasPage() {
                         {row.status === "active" ? "Active" : "Inactive"}
                     </span>
                 )
+            },
+            {
+                key: "actions",
+                label: "Actions",
+                render: (row) => (
+                    <div className="cg-row-actions">
+                        <Button
+                            variant="outline"
+                            className="cg-row-action-btn"
+                            onClick={() => handleOpenEdit(row)}
+                            aria-label={`Edit ${row.name}`}
+                        >
+                            <Pencil size={14} aria-hidden="true" />
+                            <span>Edit</span>
+                        </Button>
+                    </div>
+                )
             }
         ],
         []
@@ -159,6 +216,14 @@ function AdminCinemasPage() {
                     >
                         <RefreshCw size={16} aria-hidden="true" />
                         <span>Refresh</span>
+                    </Button>
+
+                    <Button
+                        variant="primary"
+                        onClick={handleOpenCreate}
+                    >
+                        <Plus size={16} aria-hidden="true" />
+                        <span>Add Cinema</span>
                     </Button>
                 </div>
             </header>
@@ -236,6 +301,20 @@ function AdminCinemasPage() {
                 </div>
             </form>
 
+            {statusMessage && (
+                <div className="cg-cinema-alert cg-cinema-alert-success" role="status" aria-live="polite">
+                    <span>{statusMessage}</span>
+                    <Button
+                        variant="outline"
+                        className="cg-row-action-btn"
+                        onClick={() => setStatusMessage("")}
+                        aria-label="Dismiss notification"
+                    >
+                        <X size={14} aria-hidden="true" />
+                    </Button>
+                </div>
+            )}
+
             {error && (
                 <div className="cg-cinema-alert cg-cinema-alert-error" role="alert">
                     <span>{error}</span>
@@ -252,6 +331,15 @@ function AdminCinemasPage() {
             ) : (
                 <DataTable columns={columns} rows={cinemas} />
             )}
+
+            <CinemaFormModal
+                key={`${formState.mode}-${formState.cinema?._id || "new"}-${formState.sessionKey}`}
+                open={formState.open}
+                mode={formState.mode}
+                initialData={formState.cinema}
+                onClose={handleCloseModal}
+                onSaved={handleCinemaSaved}
+            />
         </section>
     );
 }
