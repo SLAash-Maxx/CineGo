@@ -43,3 +43,20 @@ export const createMovie = async (movieData) => {
     });
     return response.data?.data || null;
 };
+
+export const updateMovie = async (id, movieData) => {
+    const response = await api.put(`/api/movies/${id}`, movieData, {
+        headers: getAuthHeaders()
+    });
+    return response.data?.data || null;
+};
+
+export const deactivateMovie = async (id) => {
+    const response = await api.delete(`/api/movies/${id}`, {
+        headers: getAuthHeaders()
+    });
+    return {
+        movie: response.data?.data || null,
+        message: response.data?.message || "Movie deactivated successfully"
+    };
+};

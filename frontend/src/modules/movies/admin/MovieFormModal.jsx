@@ -16,6 +16,38 @@ const INITIAL_VALUES = {
     status: "coming_soon"
 };
 
+const toDateInputValue = (value) => {
+    if (!value) {
+        return "";
+    }
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) {
+        return "";
+    }
+    return parsed.toISOString().slice(0, 10);
+};
+
+const mapMovieToFormValues = (movie) => {
+    if (!movie) {
+        return INITIAL_VALUES;
+    }
+
+    return {
+        title: movie.title || "",
+        description: movie.description || "",
+        genreText: Array.isArray(movie.genre) ? movie.genre.join(", ") : "",
+        duration:
+            movie.duration !== undefined && movie.duration !== null
+                ? String(movie.duration)
+                : "",
+        language: movie.language || "",
+        releaseDate: toDateInputValue(movie.releaseDate),
+        posterUrl: movie.posterUrl || "",
+        trailerUrl: movie.trailerUrl || "",
+        status: movie.status || "coming_soon"
+    };
+};
+
 const isValidHttpUrl = (value) => {
     if (!value) {
         return true;
@@ -108,6 +140,7 @@ function MovieFormModal({
     open,
     onClose,
     onSubmit,
+    initialMovie = null,
     modalTitle = "Add New Movie",
     submitLabel = "Create Movie"
 }) {
@@ -120,13 +153,13 @@ function MovieFormModal({
 
     useEffect(() => {
         if (open) {
-            setValues(INITIAL_VALUES);
+            setValues(mapMovieToFormValues(initialMovie));
             setFieldErrors({});
             setServerError("");
             setServerErrorList([]);
             setPosterPreviewFailed(false);
         }
-    }, [open]);
+    }, [open, initialMovie]);
 
     const handleChange = (field) => (event) => {
         const nextValue = event.target.value;

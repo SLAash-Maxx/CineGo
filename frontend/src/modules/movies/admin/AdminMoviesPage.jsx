@@ -2,7 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import DataTable from "../../../components/ui/DataTable";
 import Button from "../../../components/ui/Button";
 import Input from "../../../components/ui/Input";
-import { createMovie, getMovies } from "../services/movieService";
+import Modal from "../../../components/ui/Modal";
+import {
+    createMovie,
+    deactivateMovie,
+    getMovies,
+    updateMovie
+} from "../services/movieService";
 import MovieFormModal from "./MovieFormModal";
 import "./AdminMoviesPage.css";
 
@@ -59,6 +65,10 @@ function AdminMoviesPage() {
     const [error, setError] = useState("");
     const [statusMessage, setStatusMessage] = useState("");
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [editingMovie, setEditingMovie] = useState(null);
+    const [deactivatingMovie, setDeactivatingMovie] = useState(null);
+    const [deactivateLoading, setDeactivateLoading] = useState(false);
+    const [deactivateError, setDeactivateError] = useState("");
 
     const loadMovies = useCallback(async () => {
         setLoading(true);
@@ -89,6 +99,52 @@ function AdminMoviesPage() {
         const created = await createMovie(payload);
         setStatusMessage(`Movie "${created?.title || payload.title}" created successfully.`);
         await loadMovies();
+    };
+
+    const handleUpdateMovie = async (payload) => {
+        if (!editingMovie?._id) {
+            return;
+        }
+        const updated = await updateMovie(editingMovie._id, payload);
+        setStatusMessage(`Movie "${updated?.title || payload.title}" updated successfully.`);
+        await loadMovies();
+    };
+
+    const openDeactivateDialog = (movie) => {
+        setDeactivateError("");
+        setDeactivatingMovie(movie);
+    };
+
+    const closeDeactivateDialog = () => {
+        if (deactivateLoading) {
+            return;
+        }
+        setDeactivateError("");
+        setDeactivatingMovie(null);
+    };
+
+    const handleConfirmDeactivate = async () => {
+        if (!deactivatingMovie?._id) {
+            return;
+        }
+
+        setDeactivateLoading(true);
+        setDeactivateError("");
+        try {
+            const result = await deactivateMovie(deactivatingMovie._id);
+            setStatusMessage(
+                `${result.message} ("${deactivatingMovie.title}")`
+            );
+            setDeactivatingMovie(null);
+            await loadMovies();
+        } catch (err) {
+            const message =
+                err?.response?.data?.message ||
+                "Failed to deactivate movie. Please verify your admin session and try again.";
+            setDeactivateError(message);
+        } finally {
+            setDeactivateLoading(false);
+        }
     };
 
     const availableGenres = useMemo(() => {
@@ -185,6 +241,29 @@ function AdminMoviesPage() {
                         {STATUS_LABELS[movie.status] || movie.status}
                     </span>
                 )
+            },
+            {
+                key: "actions",
+                label: "Actions",
+                render: (movie) => (
+                    <div className="admin-movie-actions">
+                        <Button
+                            variant="outline"
+                            className="admin-movie-action-btn"
+                            onClick={() => setEditingMovie(movie)}
+                        >
+                            Edit
+                        </Button>
+                        <Button
+                            variant="outline"
+                            className="admin-movie-action-btn admin-movie-deactivate-btn"
+                            onClick={() => openDeactivateDialog(movie)}
+                            disabled={movie.status === "inactive"}
+                        >
+                            {movie.status === "inactive" ? "Inactive" : "Deactivate"}
+                        </Button>
+                    </div>
+                )
             }
         ],
         []
@@ -198,7 +277,7 @@ function AdminMoviesPage() {
                         Movie Management
                     </h1>
                     <p className="admin-movies-subtitle">
-                        View, search, filter, and add CineGo movies across statuses.
+                        Create, update, filter, and safely deactivate CineGo movies.
                     </p>
                 </div>
                 <div className="admin-movies-header-actions">
@@ -313,7 +392,61 @@ function AdminMoviesPage() {
                 open={isCreateModalOpen}
                 onClose={() => setIsCreateModalOpen(false)}
                 onSubmit={handleCreateMovie}
+                modalTitle="Add New Movie"
+                submitLabel="Create Movie"
             />
+
+            <MovieFormModal
+                open={Boolean(editingMovie)}
+                onClose={() => setEditingMovie(null)}
+                onSubmit={handleUpdateMovie}
+                initialMovie={editingMovie}
+                modalTitle="Edit Movie"
+                submitLabel="Save Changes"
+            />
+
+            <Modal
+                open={Boolean(deactivatingMovie)}
+                title="Deactivate Movie"
+                onClose={closeDeactivateDialog}
+            >
+                <div className="deactivate-modal-content">
+                    {deactivateError && (
+                        <div className="deactivate-modal-error" role="alert">
+                            {deactivateError}
+                        </div>
+                    )}
+
+                    <p className="deactivate-modal-text">
+                        Are you sure you want to deactivate{" "}
+                        <strong>{deactivatingMovie?.title}</strong>?
+                    </p>
+
+                    <p className="deactivate-modal-note">
+                        This will mark the movie as inactive and hide it from customers
+                        without deleting existing showtimes or booking history.
+                    </p>
+
+                    <div className="deactivate-modal-actions">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={closeDeactivateDialog}
+                            disabled={deactivateLoading}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="primary"
+                            onClick={handleConfirmDeactivate}
+                            disabled={deactivateLoading}
+                        >
+                            {deactivateLoading ? "Deactivating..." : "Confirm Deactivate"}
+                        </Button>
+                    </div>
+                </div>
+            </Modal>
         </section>
     );
 }

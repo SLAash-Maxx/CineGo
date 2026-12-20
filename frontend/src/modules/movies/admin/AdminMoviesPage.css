@@ -205,6 +205,69 @@
     color: #9ca3af;
 }
 
+.admin-movie-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.admin-movie-action-btn {
+    padding: 6px 12px;
+    font-size: 0.82rem;
+}
+
+.admin-movie-deactivate-btn {
+    border-color: rgba(229, 9, 20, 0.55);
+    color: #f87171;
+}
+
+.admin-movie-deactivate-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.deactivate-modal-content {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 440px;
+}
+
+.deactivate-modal-text {
+    margin: 0;
+    color: #e5e7eb;
+    line-height: 1.5;
+    font-size: 0.95rem;
+}
+
+.deactivate-modal-note {
+    margin: 0;
+    background-color: #0b0d12;
+    border: 1px solid #292d38;
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: #9ca3af;
+    font-size: 0.85rem;
+    line-height: 1.45;
+}
+
+.deactivate-modal-error {
+    background-color: rgba(229, 9, 20, 0.14);
+    border: 1px solid #e50914;
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: #ffffff;
+    font-size: 0.875rem;
+}
+
+.deactivate-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 4px;
+}
+
 @media (max-width: 900px) {
     .admin-movies-filters {
         grid-template-columns: 1fr;
