@@ -63,11 +63,11 @@ function emitShowtimeUpdate(req, showtime, action) {
 async function listShowtimes(req, res, additionalFilter = {}) {
     try {
         const filter = { ...additionalFilter };
-        if (req.query.movieId) {
+        if (req.query.movieId && !additionalFilter.movieId) {
             if (!isObjectId(req.query.movieId)) return respondError(res, 400, "Invalid movieId.");
             filter.movieId = req.query.movieId;
         }
-        if (req.query.hallId) {
+        if (req.query.hallId && !additionalFilter.hallId) {
             if (!isObjectId(req.query.hallId)) return respondError(res, 400, "Invalid hallId.");
             filter.hallId = req.query.hallId;
         }
