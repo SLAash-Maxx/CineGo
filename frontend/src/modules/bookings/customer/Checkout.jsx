@@ -1,23 +1,17 @@
 import { useEffect, useState, useRef } from "react";
-import { Link, useLocation } from "react-router-dom";
-import {
-    Film,
-    MapPin,
-    CalendarDays,
-    Clock,
-    Armchair,
-    ArrowLeft,
-} from "lucide-react";
+import {Link,useLocation,useNavigate} from "react-router-dom";
+import {Film,MapPin,CalendarDays,Clock,Armchair,ArrowLeft,} from "lucide-react";
 import BookingSummary from "../components/BookingSummary";
 import { getCheckoutData } from "../services/bookingApi";
 import "./Checkout.css";
 import { calculateBookingTotal } from "../utils/bookingPricing";
 import PaymentForm from "../components/PaymentForm";
 import { processSimulatedPayment } from "../services/paymentService";
+import { createBookingConfirmation } from "../utils/bookingConfirmation";
 
 function Checkout() {
     const location = useLocation();
-
+    const navigate = useNavigate();
     const [booking, setBooking] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -119,14 +113,26 @@ function Checkout() {
                 totalAmount
             });
 
+            const confirmation = createBookingConfirmation(
+                booking,
+                result
+            );
+
             setPaymentResult(result);
+
+            navigate("/booking/confirmation", {
+                state: { confirmation },
+                replace: true
+            });
+
         } catch (err) {
             setPaymentError(
                 err.message || "Payment failed. Please try again."
             );
+
+            paymentLock.current = false;
         } finally {
             setProcessing(false);
-            paymentLock.current = false;
         }
     }
 

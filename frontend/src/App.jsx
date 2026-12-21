@@ -11,6 +11,7 @@ import AdminCinemasPage from "./modules/cinemas/admin/AdminCinemasPage";
 import ShowtimeManagement from "./modules/showtimes/admin/ShowtimeManagement";
 import ShowtimeBrowser from "./modules/showtimes/customer/ShowtimeBrowser";
 import Checkout from "./modules/bookings/customer/Checkout";
+import BookingConfirmation from "./modules/bookings/customer/BookingConfirmation";
 
 function App() {
     return (
@@ -48,6 +49,11 @@ function App() {
                     <Route path="booking" element={
                         <Checkout />
                     } />
+
+                    <Route
+                        path="booking/confirmation"
+                        element={<BookingConfirmation />}
+                    />
 
                     <Route path="my-bookings" element={
                         <Placeholder title="My Bookings"
