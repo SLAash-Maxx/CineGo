@@ -339,3 +339,40 @@
     width: 100%;
     min-width: 0;
 }
+
+/* Draft layout generation */
+
+.seat-admin-layout-error {
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid #ef4444;
+    border-radius: 7px;
+    background: rgba(239, 68, 68, 0.1);
+    color: #fca5a5;
+    font-size: 12px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.seat-admin-draft-banner {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 24px;
+    padding: 14px 16px;
+    border: 1px solid #b45309;
+    border-radius: 8px;
+    background: rgba(245, 158, 11, 0.08);
+}
+
+.seat-admin-draft-banner strong {
+    color: #fbbf24;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.seat-admin-draft-banner span {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 1.6;
+}
