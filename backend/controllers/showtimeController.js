@@ -277,11 +277,38 @@ async function updateShowtime(req, res) {
             if (bookings) return respondError(res, 409, "This showtime has bookings; schedule, hall, movie and price changes are locked.");
         }
 
-        await ScheduleLock.updateOne({ hallId: hall._id }, { $setOnInsert: { hallId: hall._id } }, { upsert: true });
+        // Lock both the original and destination halls.
+        // Sorting ensures concurrent updates acquire locks in a consistent order.
+        const hallIds = [
+            ...new Set([
+                String(current.hallId),
+                String(hall._id)
+            ])
+        ].sort();
+
+        // Ensure that lock documents exist before starting the transaction.
+        for (const hallId of hallIds) {
+            await ScheduleLock.updateOne(
+                { hallId },
+                { $setOnInsert: { hallId } },
+                { upsert: true }
+            );
+        }
+
         session = await mongoose.startSession();
         let updated;
+
         await session.withTransaction(async () => {
-            await ScheduleLock.updateOne({ hallId: hall._id }, { $inc: { revision: 1 } }, { session });
+
+            // Increment every relevant hall lock inside the transaction.
+            for (const hallId of hallIds) {
+                await ScheduleLock.updateOne(
+                    { hallId },
+                    { $inc: { revision: 1 } },
+                    { session }
+                );
+            }
+
             const overlap = await Showtime.findOne({
                 _id: { $ne: current._id },
                 hallId: hall._id,
@@ -289,15 +316,28 @@ async function updateShowtime(req, res) {
                 startTime: { $lt: next.endTime },
                 endTime: { $gt: next.startTime }
             }).session(session);
+
             if (overlap) {
-                const error = new Error("This hall already has a showtime during the selected period.");
+                const error = new Error(
+                    "This hall already has a showtime during the selected period."
+                );
+
                 error.status = 409;
                 throw error;
             }
-            updated = await Showtime.findByIdAndUpdate(current._id, {
-                ...next,
-                status: req.body.status || current.status
-            }, { new: true, runValidators: true, session });
+
+            updated = await Showtime.findByIdAndUpdate(
+                current._id,
+                {
+                    ...next,
+                    status: current.status
+                },
+                {
+                    new: true,
+                    runValidators: true,
+                    session
+                }
+            );
         });
         await updated.populate([
             { path: "movieId", select: "title duration language posterUrl" },
