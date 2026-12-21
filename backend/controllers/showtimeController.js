@@ -60,26 +60,51 @@ function emitShowtimeUpdate(req, showtime, action) {
     }
 }
 
-async function listShowtimes(req, res) {
+async function listShowtimes(req, res, additionalFilter = {}) {
     try {
-        const filter = {};
-        if (req.query.movieId) {
+        const filter = { ...additionalFilter };
+        if (req.query.movieId && !additionalFilter.movieId) {
             if (!isObjectId(req.query.movieId)) return respondError(res, 400, "Invalid movieId.");
             filter.movieId = req.query.movieId;
         }
-        if (req.query.hallId) {
+        if (req.query.hallId && !additionalFilter.hallId) {
             if (!isObjectId(req.query.hallId)) return respondError(res, 400, "Invalid hallId.");
             filter.hallId = req.query.hallId;
         }
         if (req.query.date) {
             const dateText = String(req.query.date);
-            const start = new Date(`${dateText}T00:00:00+05:30`);
-            if (Number.isNaN(start.getTime()) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(dateText)) {
+            const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+            if (!datePattern.test(dateText)) {
                 return respondError(res, 400, "Invalid date filter.");
             }
-            const end = new Date(start);
-            end.setUTCDate(end.getUTCDate() + 1);
-            filter.startTime = { $gte: start, $lt: end };
+
+            const [year, month, day] = dateText.split("-").map(Number);
+
+            const calendarDate = new Date(
+                Date.UTC(year, month - 1, day)
+            );
+
+            if (
+                calendarDate.getUTCFullYear() !== year ||
+                calendarDate.getUTCMonth() !== month - 1 ||
+                calendarDate.getUTCDate() !== day
+            ) {
+                return respondError(res, 400, "Invalid calendar date.");
+            }
+
+            // Sri Lankan local midnight (UTC+05:30).
+            const start = new Date(
+                `${dateText}T00:00:00+05:30`
+            );
+
+            const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+
+            filter.startTime = {
+                ...(filter.startTime || {}),
+                $gte: start,
+                $lt: end
+            };
         }
         if (req.query.status) {
             if (!["scheduled", "cancelled", "completed"].includes(req.query.status)) {
@@ -128,11 +153,21 @@ async function getShowtime(req, res) {
 }
 
 async function listByMovie(req, res) {
-    return listShowtimes(req, res, { movieId: req.params.movieId });
+    if (!isObjectId(req.params.movieId)) {
+        return respondError(res, 400, "Invalid movie ID.");
+    }
+    return listShowtimes(req, res, {
+        movieId: req.params.movieId
+    });
 }
 
 async function listByHall(req, res) {
-    return listShowtimes(req, res, { hallId: req.params.hallId });
+    if (!isObjectId(req.params.hallId)) {
+        return respondError(res, 400, "Invalid hall ID.");
+    }
+    return listShowtimes(req, res, {
+        hallId: req.params.hallId
+    });
 }
 
 async function createShowtime(req, res) {
@@ -242,11 +277,38 @@ async function updateShowtime(req, res) {
             if (bookings) return respondError(res, 409, "This showtime has bookings; schedule, hall, movie and price changes are locked.");
         }
 
-        await ScheduleLock.updateOne({ hallId: hall._id }, { $setOnInsert: { hallId: hall._id } }, { upsert: true });
+        // Lock both the original and destination halls.
+        // Sorting ensures concurrent updates acquire locks in a consistent order.
+        const hallIds = [
+            ...new Set([
+                String(current.hallId),
+                String(hall._id)
+            ])
+        ].sort();
+
+        // Ensure that lock documents exist before starting the transaction.
+        for (const hallId of hallIds) {
+            await ScheduleLock.updateOne(
+                { hallId },
+                { $setOnInsert: { hallId } },
+                { upsert: true }
+            );
+        }
+
         session = await mongoose.startSession();
         let updated;
+
         await session.withTransaction(async () => {
-            await ScheduleLock.updateOne({ hallId: hall._id }, { $inc: { revision: 1 } }, { session });
+
+            // Increment every relevant hall lock inside the transaction.
+            for (const hallId of hallIds) {
+                await ScheduleLock.updateOne(
+                    { hallId },
+                    { $inc: { revision: 1 } },
+                    { session }
+                );
+            }
+
             const overlap = await Showtime.findOne({
                 _id: { $ne: current._id },
                 hallId: hall._id,
@@ -254,15 +316,28 @@ async function updateShowtime(req, res) {
                 startTime: { $lt: next.endTime },
                 endTime: { $gt: next.startTime }
             }).session(session);
+
             if (overlap) {
-                const error = new Error("This hall already has a showtime during the selected period.");
+                const error = new Error(
+                    "This hall already has a showtime during the selected period."
+                );
+
                 error.status = 409;
                 throw error;
             }
-            updated = await Showtime.findByIdAndUpdate(current._id, {
-                ...next,
-                status: req.body.status || current.status
-            }, { new: true, runValidators: true, session });
+
+            updated = await Showtime.findByIdAndUpdate(
+                current._id,
+                {
+                    ...next,
+                    status: current.status
+                },
+                {
+                    new: true,
+                    runValidators: true,
+                    session
+                }
+            );
         });
         await updated.populate([
             { path: "movieId", select: "title duration language posterUrl" },
