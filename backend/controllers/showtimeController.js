@@ -139,11 +139,19 @@ async function getShowtime(req, res) {
 }
 
 async function listByMovie(req, res) {
-    return listShowtimes(req, res, { movieId: req.params.movieId });
+    if (!isObjectId(req.params.movieId)) {
+        return respondError(res, 400, "Invalid movie ID.");
+    }
+    req.query.movieId = req.params.movieId;
+    return listShowtimes(req, res);
 }
 
 async function listByHall(req, res) {
-    return listShowtimes(req, res, { hallId: req.params.hallId });
+    if (!isObjectId(req.params.hallId)) {
+        return respondError(res, 400, "Invalid hall ID.");
+    }
+    req.query.hallId = req.params.hallId;
+    return listShowtimes(req, res);
 }
 
 async function createShowtime(req, res) {
