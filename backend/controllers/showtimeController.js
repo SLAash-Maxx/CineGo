@@ -73,17 +73,14 @@ async function listShowtimes(req, res) {
         }
         if (req.query.date) {
             const dateText = String(req.query.date);
-            const datePattern = /^\d{4}-\d{2}-\d{2}$/;
             const start = new Date(`${dateText}T00:00:00+05:30`);
-
+            const datePattern = /^\d{4}-\d{2}-\d{2}$/;
             if (!datePattern.test(dateText) || Number.isNaN(start.getTime())) {
                 return respondError(res, 400, "Invalid date filter.");
             }
-
             // Ensure the date is a real calendar date.
             const [year, month, day] = dateText.split("-").map(Number);
             const checkDate = new Date(Date.UTC(year, month - 1, day));
-
             if (
                 checkDate.getUTCFullYear() !== year ||
                 checkDate.getUTCMonth() !== month - 1 ||
@@ -91,7 +88,6 @@ async function listShowtimes(req, res) {
             ) {
                 return respondError(res, 400, "Invalid calendar date.");
             }
-
             const end = new Date(start);
             end.setUTCDate(end.getUTCDate() + 1);
             filter.startTime = { $gte: start, $lt: end };
@@ -327,4 +323,3 @@ module.exports = {
     listShowtimes, getShowtime, listByMovie, listByHall,
     createShowtime, updateShowtime, cancelShowtime
 };
-```[cite: 1]
