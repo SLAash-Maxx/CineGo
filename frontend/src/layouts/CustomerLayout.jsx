@@ -17,7 +17,7 @@ function CustomerLayout() {
                     <NavLink to="/" end>Home</NavLink>
                     <NavLink to="/movies">Movies</NavLink>
                     <NavLink to="/cinemas">Cinemas</NavLink>
-                    <NavLink to="/showtimes">Showtimes</NavLink>                   
+                    <NavLink to="/showtimes">Showtimes</NavLink>
                     <NavLink to="/my-bookings">
                         My Bookings
                     </NavLink>
