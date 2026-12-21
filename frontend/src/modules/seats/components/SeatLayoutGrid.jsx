@@ -7,9 +7,18 @@ import {
 
 import "./SeatLayoutGrid.css";
 
-function SeatLayoutGrid({ seats = [] }) {
+function SeatLayoutGrid({
+    seats = [],
+    onSeatClick
+}) {
 
     const rows = groupSeatsByRow(seats);
+
+    const interactive =
+        typeof onSeatClick === "function";
+
+    const SeatElement =
+        interactive ? "button" : "div";
 
     return (
         <div className="seat-grid-scroll">
@@ -41,13 +50,23 @@ function SeatLayoutGrid({ seats = [] }) {
                                 const label =
                                     `${seat.row}${seat.seatNumber}`;
 
+                                const interactiveProps =
+                                    interactive
+                                        ? {
+                                            type: "button",
+                                            onClick: () =>
+                                                onSeatClick(seat)
+                                        }
+                                        : {};
+
                                 return (
-                                    <div
+                                    <SeatElement
                                         key={seat._id}
                                         className={
                                             `seat-layout-chair seat-layout-chair--${visualState}`
                                         }
                                         title={`${label} - ${visualState}`}
+                                        {...interactiveProps}
                                     >
                                         <Armchair
                                             size={25}
@@ -59,7 +78,7 @@ function SeatLayoutGrid({ seats = [] }) {
                                         <span className="seat-layout-sr-only">
                                             {visualState}
                                         </span>
-                                    </div>
+                                    </SeatElement>
                                 );
                             })}
 

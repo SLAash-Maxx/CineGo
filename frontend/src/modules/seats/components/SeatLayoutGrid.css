@@ -75,3 +75,21 @@
     clip-path: inset(50%);
     white-space: nowrap;
 }
+
+button.seat-layout-chair {
+    cursor: pointer;
+    font-family: inherit;
+    transition:
+        transform 0.15s ease,
+        border-color 0.15s ease;
+}
+
+button.seat-layout-chair:hover {
+    transform: translateY(-3px);
+    border-color: #ffffff;
+}
+
+button.seat-layout-chair:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 4px;
+}

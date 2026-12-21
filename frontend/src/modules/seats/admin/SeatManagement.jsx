@@ -1,3 +1,4 @@
+import SeatRecordDialog from "../components/SeatRecordDialog";
 import SeatLayoutGrid from "../components/SeatLayoutGrid";
 import { useEffect, useState } from "react";
 import { Eye, Check, Plus, Armchair } from "lucide-react";
@@ -34,8 +35,11 @@ function SeatManagement() {
     const [cinemaResult, setCinemaResult] = useState(null);
     const [hallResult, setHallResult] = useState(null);
     const [seatResult, setSeatResult] = useState(null);
+    const [selectedSeat, setSelectedSeat] = useState(null);
 
-    // Load cinema branches
+    const [dialogMode, setDialogMode] = useState(null);
+
+    // Load cinema branchesHall change handlers
     useEffect(() => {
 
         let active = true;
@@ -170,14 +174,17 @@ function SeatManagement() {
         setHallId("");
         setHallResult(null);
         setSeatResult(null);
+        setSelectedSeat(null);
+        setDialogMode(null);
     }
 
     function handleHallChange(event) {
 
         setHallId(event.target.value);
         setSeatResult(null);
+        setSelectedSeat(null);
+        setDialogMode(null);
     }
-
     return (
         <section className="seat-admin-page">
 
@@ -381,7 +388,16 @@ function SeatManagement() {
                     <button
                         type="button"
                         className="seat-admin-outline seat-admin-add"
-                        disabled
+                        disabled={
+                            !hallId ||
+                            seatLoading ||
+                            !seatResult ||
+                            Boolean(seatResult.error)
+                        }
+                        onClick={() => {
+                            setSelectedSeat(null);
+                            setDialogMode("add");
+                        }}
                     >
                         <Plus size={18} />
                         Add Individual Seat
@@ -436,8 +452,13 @@ function SeatManagement() {
                             </>
                         ) : (
                             <>
-                                <SeatLayoutGrid seats={seats} />
-
+                                <SeatLayoutGrid
+                                    seats={seats}
+                                    onSeatClick={(seat) => {
+                                        setSelectedSeat(seat);
+                                        setDialogMode("view");
+                                    }}
+                                />
                                 <p>
                                     {enabledCapacity} active seats
                                     {" · "}
@@ -452,6 +473,17 @@ function SeatManagement() {
                 </div>
 
             </div>
+
+            <SeatRecordDialog
+                mode={dialogMode}
+                seat={selectedSeat}
+                seats={seats}
+                onModeChange={setDialogMode}
+                onClose={() => {
+                    setDialogMode(null);
+                    setSelectedSeat(null);
+                }}
+            />
 
         </section>
     );
