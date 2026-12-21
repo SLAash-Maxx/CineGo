@@ -74,8 +74,19 @@ async function listShowtimes(req, res) {
         if (req.query.date) {
             const dateText = String(req.query.date);
             const start = new Date(`${dateText}T00:00:00+05:30`);
-            if (Number.isNaN(start.getTime()) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(dateText)) {
+            const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+            if (!datePattern.test(dateText) || Number.isNaN(start.getTime())) {
                 return respondError(res, 400, "Invalid date filter.");
+            }
+            // Ensure the date is a real calendar date.
+            const [year, month, day] = dateText.split("-").map(Number);
+            const checkDate = new Date(Date.UTC(year, month - 1, day));
+            if (
+                checkDate.getUTCFullYear() !== year ||
+                checkDate.getUTCMonth() !== month - 1 ||
+                checkDate.getUTCDate() !== day
+            ) {
+                return respondError(res, 400, "Invalid calendar date.");
             }
             const end = new Date(start);
             end.setUTCDate(end.getUTCDate() + 1);
