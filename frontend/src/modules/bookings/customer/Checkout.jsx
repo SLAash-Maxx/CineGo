@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
     Film,
@@ -12,6 +12,8 @@ import BookingSummary from "../components/BookingSummary";
 import { getCheckoutData } from "../services/bookingApi";
 import "./Checkout.css";
 import { calculateBookingTotal } from "../utils/bookingPricing";
+import PaymentForm from "../components/PaymentForm";
+import { processSimulatedPayment } from "../services/paymentService";
 
 function Checkout() {
     const location = useLocation();
@@ -19,6 +21,11 @@ function Checkout() {
     const [booking, setBooking] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [showPayment, setShowPayment] = useState(false);
+    const [processing, setProcessing] = useState(false);
+    const [paymentError, setPaymentError] = useState("");
+    const [paymentResult, setPaymentResult] = useState(null);
+    const paymentLock = useRef(false);
 
     useEffect(() => {
         let active = true;
@@ -90,6 +97,39 @@ function Checkout() {
         );
     }
 
+    const paymentEnabled =
+        import.meta.env.DEV &&
+        import.meta.env.VITE_BOOKING_MOCK === "true";
+
+    async function handlePayment() {
+        if (
+            !paymentEnabled ||
+            paymentLock.current ||
+            paymentResult
+        ) {
+            return;
+        }
+
+        paymentLock.current = true;
+        setProcessing(true);
+        setPaymentError("");
+
+        try {
+            const result = await processSimulatedPayment({
+                totalAmount
+            });
+
+            setPaymentResult(result);
+        } catch (err) {
+            setPaymentError(
+                err.message || "Payment failed. Please try again."
+            );
+        } finally {
+            setProcessing(false);
+            paymentLock.current = false;
+        }
+    }
+
     const showDate = new Date(
         booking.startTime
     ).toLocaleDateString("en-LK", {
@@ -133,6 +173,21 @@ function Checkout() {
                 </span>
                 <span>4. Confirmation</span>
             </div>
+
+            {paymentError && (
+                <p role="alert" className="bk-payment-error">
+                    {paymentError}
+                </p>
+            )}
+
+            {paymentResult && (
+                <div className="bk-payment-success" role="status">
+                    <h3>Simulated Payment Successful</h3>
+                    <p>
+                        Transaction ID: {paymentResult.transactionId}
+                    </p>
+                </div>
+            )}
 
             <div className="bk-grid">
 
@@ -204,11 +259,23 @@ function Checkout() {
                     </div>
                 </div>
 
-                <BookingSummary
-                    ticketPrice={booking.ticketPrice}
-                    seatCount={seatCount}
-                    totalAmount={totalAmount}
-                />
+                {showPayment && paymentEnabled ? (
+                    <PaymentForm
+                        totalAmount={totalAmount}
+                        processing={processing}
+                        completed={Boolean(paymentResult)}
+                        onPay={handlePayment}
+                        onCancel={() => setShowPayment(false)}
+                    />
+                ) : (
+                    <BookingSummary
+                        ticketPrice={booking.ticketPrice}
+                        seatCount={seatCount}
+                        totalAmount={totalAmount}
+                        paymentDisabled={!paymentEnabled}
+                        onContinue={() => setShowPayment(true)}
+                    />
+                )}
 
             </div>
         </section>
