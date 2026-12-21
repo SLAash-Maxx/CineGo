@@ -60,9 +60,9 @@ function emitShowtimeUpdate(req, showtime, action) {
     }
 }
 
-async function listShowtimes(req, res) {
+async function listShowtimes(req, res, additionalFilter = {}) {
     try {
-        const filter = {};
+        const filter = { ...additionalFilter };
         if (req.query.movieId) {
             if (!isObjectId(req.query.movieId)) return respondError(res, 400, "Invalid movieId.");
             filter.movieId = req.query.movieId;
@@ -139,11 +139,21 @@ async function getShowtime(req, res) {
 }
 
 async function listByMovie(req, res) {
-    return listShowtimes(req, res, { movieId: req.params.movieId });
+    if (!isObjectId(req.params.movieId)) {
+        return respondError(res, 400, "Invalid movie ID.");
+    }
+    return listShowtimes(req, res, {
+        movieId: req.params.movieId
+    });
 }
 
 async function listByHall(req, res) {
-    return listShowtimes(req, res, { hallId: req.params.hallId });
+    if (!isObjectId(req.params.hallId)) {
+        return respondError(res, 400, "Invalid hall ID.");
+    }
+    return listShowtimes(req, res, {
+        hallId: req.params.hallId
+    });
 }
 
 async function createShowtime(req, res) {
