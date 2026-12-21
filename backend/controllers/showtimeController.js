@@ -73,24 +73,38 @@ async function listShowtimes(req, res, additionalFilter = {}) {
         }
         if (req.query.date) {
             const dateText = String(req.query.date);
-            const start = new Date(`${dateText}T00:00:00+05:30`);
             const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-            if (!datePattern.test(dateText) || Number.isNaN(start.getTime())) {
+
+            if (!datePattern.test(dateText)) {
                 return respondError(res, 400, "Invalid date filter.");
             }
-            // Ensure the date is a real calendar date.
+
             const [year, month, day] = dateText.split("-").map(Number);
-            const checkDate = new Date(Date.UTC(year, month - 1, day));
+
+            const calendarDate = new Date(
+                Date.UTC(year, month - 1, day)
+            );
+
             if (
-                checkDate.getUTCFullYear() !== year ||
-                checkDate.getUTCMonth() !== month - 1 ||
-                checkDate.getUTCDate() !== day
+                calendarDate.getUTCFullYear() !== year ||
+                calendarDate.getUTCMonth() !== month - 1 ||
+                calendarDate.getUTCDate() !== day
             ) {
                 return respondError(res, 400, "Invalid calendar date.");
             }
-            const end = new Date(start);
-            end.setUTCDate(end.getUTCDate() + 1);
-            filter.startTime = { $gte: start, $lt: end };
+
+            // Sri Lankan local midnight (UTC+05:30).
+            const start = new Date(
+                `${dateText}T00:00:00+05:30`
+            );
+
+            const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+
+            filter.startTime = {
+                ...(filter.startTime || {}),
+                $gte: start,
+                $lt: end
+            };
         }
         if (req.query.status) {
             if (!["scheduled", "cancelled", "completed"].includes(req.query.status)) {
