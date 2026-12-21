@@ -98,3 +98,35 @@ Base path: `/api` (via Express locally at `http://localhost:5000/api` or Nginx a
 - [ ] Confirm whether `screenType` should remain a validated free-text string or use an agreed enum (e.g., `2D`, `3D`, `IMAX`, `Dolby Atmos`, `VIP`).
 - [ ] Confirm exact middleware export names and `req.user` shape with Member 1 (`feature/users`).
 - [ ] Confirm whether `GET /api/cinemas` and `GET /api/halls` should return only `status: "active"` records by default for public requests while allowing `?status=all` (or `?includeInactive=true`) for admin views.
+
+---
+
+## 5. Week 1 Handover — Published Sample Cinema & Hall IDs
+
+To unblock **Member 4 (Showtime Management)** and **Member 5 (Seat Management)**, fictional seed data with deterministic `ObjectId`s is provided in `backend/seeds/cinemasSeed.js`.
+
+### 5.1 Sample Cinemas
+| Cinema `_id` | Name | Location | Status |
+|---|---|---|---|
+| `65f100000000000000000101` | CineGo Colombo Central | Colombo | `active` |
+| `65f100000000000000000102` | CineGo Kandy Hills | Kandy | `active` |
+| `65f100000000000000000103` | CineGo Galle Fort | Galle | `active` |
+
+### 5.2 Sample Halls (for Showtimes & Seats Integration)
+| Hall `_id` (`hallId`) | Parent `cinemaId` | Name | Screen Type | Status |
+|---|---|---|---|---|
+| `65f200000000000000000201` | `65f100000000000000000101` | Hall 1 | IMAX | `active` |
+| `65f200000000000000000202` | `65f100000000000000000101` | Hall 2 | Dolby Atmos | `active` |
+| `65f200000000000000000203` | `65f100000000000000000102` | Hall 1 | 3D | `active` |
+| `65f200000000000000000204` | `65f100000000000000000102` | Gold Lounge | VIP | `active` |
+| `65f200000000000000000205` | `65f100000000000000000103` | Hall 1 | 2D | `active` |
+
+### 5.3 How to Seed Locally
+Ensure MongoDB is running (`docker compose up -d mongodb`) and `backend/.env` is configured, then run:
+
+```powershell
+cd backend
+node seeds/cinemasSeed.js
+```
+
+The script uses idempotent `$setOnInsert` upserts, so it is safe to re-run without overwriting existing records.

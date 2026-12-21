@@ -2,6 +2,8 @@ const seatRoutes = require("./routes/seatRoutes");
 
 const express = require("express");
 const cors = require("cors");
+const cinemaRoutes = require("./routes/cinemaRoutes");
+const hallRoutes = require("./routes/hallRoutes");
 
 const app = express();
 
@@ -12,6 +14,7 @@ app.use(cors({ origin: CLIENT_URL }));
 app.use(express.json());
 
 app.use("/api/seats", seatRoutes);
+app.use("/api/showtimes", require("./routes/showtimeRoutes"));
 
 app.get("/", (req, res) => {
     res.json({
@@ -25,5 +28,8 @@ app.get("/api/health", (req, res) => {
         message: "CineGo API is running"
     });
 });
+
+app.use("/api/cinemas", cinemaRoutes);
+app.use("/api/halls", hallRoutes);
 
 module.exports = app;
