@@ -6,24 +6,27 @@ import {
 
 function SeatRecordForm({
     seat,
-    seats,
-    onCancel
+    seats = [],
+    busy = false,
+    onSave,
+    onCancel,
+    onChange
 }) {
 
     const editing = Boolean(seat);
 
     const [draft, setDraft] = useState({
         _id: seat?._id,
-        row: seat?.row || "",
+        row: seat?.row ?? "",
         seatNumber: seat?.seatNumber ?? "",
-        seatType: seat?.seatType || "standard",
-        status: seat?.status || "active"
+        seatType: seat?.seatType ?? "standard",
+        status: seat?.status ?? "active"
     });
 
     const [touched, setTouched] = useState({});
+    const [submitted, setSubmitted] = useState(false);
 
-    const validation =
-        validateSeatDraft(draft, seats);
+    const validation = validateSeatDraft(draft, seats);
 
     function updateField(field, value) {
 
@@ -36,12 +39,39 @@ function SeatRecordForm({
             ...previous,
             [field]: true
         }));
+
+        onChange?.();
+    }
+
+    function handleSubmit(event) {
+
+        event.preventDefault();
+
+        if (busy || typeof onSave !== "function") {
+            return;
+        }
+
+        setSubmitted(true);
+
+        if (!validation.valid) {
+            return;
+        }
+
+        const payload = {
+            row: draft.row.trim().toUpperCase(),
+            seatNumber: Number(draft.seatNumber),
+            seatType: draft.seatType,
+            status: draft.status
+        };
+
+        onSave(payload);
     }
 
     return (
         <form
             className="seat-record-form"
-            onSubmit={(event) => event.preventDefault()}
+            onSubmit={handleSubmit}
+            noValidate
         >
 
             <label>
@@ -57,14 +87,16 @@ function SeatRecordForm({
                     }
                     placeholder="A"
                     readOnly={editing}
+                    disabled={busy}
                     required
                 />
 
-                {touched.row && validation.errors.row && (
-                    <small role="alert">
-                        {validation.errors.row}
-                    </small>
-                )}
+                {(touched.row || submitted) &&
+                    validation.errors.row && (
+                        <small role="alert">
+                            {validation.errors.row}
+                        </small>
+                    )}
             </label>
 
             <label>
@@ -83,12 +115,14 @@ function SeatRecordForm({
                     }
                     placeholder="1"
                     readOnly={editing}
+                    disabled={busy}
                     required
                 />
 
                 {(
                     touched.row ||
-                    touched.seatNumber
+                    touched.seatNumber ||
+                    submitted
                 ) && validation.errors.seatNumber && (
                     <small role="alert">
                         {validation.errors.seatNumber}
@@ -101,6 +135,7 @@ function SeatRecordForm({
 
                 <select
                     value={draft.seatType}
+                    disabled={busy}
                     onChange={(event) =>
                         updateField(
                             "seatType",
@@ -116,6 +151,12 @@ function SeatRecordForm({
                         Premium
                     </option>
                 </select>
+
+                {validation.errors.seatType && (
+                    <small role="alert">
+                        {validation.errors.seatType}
+                    </small>
+                )}
             </label>
 
             <label>
@@ -123,6 +164,7 @@ function SeatRecordForm({
 
                 <select
                     value={draft.status}
+                    disabled={busy}
                     onChange={(event) =>
                         updateField(
                             "status",
@@ -138,6 +180,12 @@ function SeatRecordForm({
                         Unavailable
                     </option>
                 </select>
+
+                {validation.errors.status && (
+                    <small role="alert">
+                        {validation.errors.status}
+                    </small>
+                )}
             </label>
 
             {editing && (
@@ -147,17 +195,13 @@ function SeatRecordForm({
                 </p>
             )}
 
-            <p className="seat-record-note">
-                Saving is unavailable until administrator
-                authentication and CRUD integration are complete.
-            </p>
-
             <div className="seat-record-actions">
 
                 <button
                     type="button"
                     className="seat-admin-outline"
                     onClick={onCancel}
+                    disabled={busy}
                 >
                     Cancel
                 </button>
@@ -165,9 +209,16 @@ function SeatRecordForm({
                 <button
                     type="submit"
                     className="seat-admin-primary"
-                    disabled
+                    disabled={
+                        busy ||
+                        typeof onSave !== "function"
+                    }
                 >
-                    {editing ? "Save Changes" : "Add Seat"}
+                    {busy
+                        ? "Saving..."
+                        : editing
+                            ? "Save Changes"
+                            : "Add Seat"}
                 </button>
 
             </div>

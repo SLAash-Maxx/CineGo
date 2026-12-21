@@ -1,15 +1,20 @@
-import SeatPreviewDialog from "../components/SeatPreviewDialog";
-import SeatRecordDialog from "../components/SeatRecordDialog";
-import SeatLayoutGrid from "../components/SeatLayoutGrid";
 import { useEffect, useState } from "react";
-import { Eye, Check, Plus, Armchair } from "lucide-react";
+
+import {
+    Eye,
+    Check,
+    Plus,
+    Armchair
+} from "lucide-react";
 
 import {
     getCinemas,
     getHallsByCinema
 } from "../../cinemas/services/cinemaService";
 
-import { fetchSeatsByHall } from "../services/seatApi";
+import {
+    fetchSeatsByHall
+} from "../services/seatApi";
 
 import {
     generateSeatLayout,
@@ -17,9 +22,14 @@ import {
     MAX_SEATS_PER_ROW
 } from "../utils/seatLayoutGenerator";
 
+import SeatLayoutGrid from "../components/SeatLayoutGrid";
+import SeatRecordDialog from "../components/SeatRecordDialog";
+import SeatPreviewDialog from "../components/SeatPreviewDialog";
+
 import "./SeatManagement.css";
 
 function readRecords(response) {
+
     if (
         response?.success !== true ||
         !Array.isArray(response.data)
@@ -46,15 +56,20 @@ function SeatManagement() {
     const [selectedSeat, setSelectedSeat] = useState(null);
     const [dialogMode, setDialogMode] = useState(null);
 
-    // Layout generation state
     const [rows, setRows] = useState("");
     const [seatsPerRow, setSeatsPerRow] = useState("");
+
     const [startingSeatNumber, setStartingSeatNumber] =
         useState("1");
 
     const [draftSeats, setDraftSeats] = useState(null);
     const [layoutError, setLayoutError] = useState("");
     const [previewOpen, setPreviewOpen] = useState(false);
+
+    const [refreshVersion, setRefreshVersion] = useState(0);
+
+    const [successMessage, setSuccessMessage] =
+        useState("");
 
     // Load cinema branches
     useEffect(() => {
@@ -63,6 +78,7 @@ function SeatManagement() {
 
         getCinemas()
             .then((response) => {
+
                 if (active) {
                     setCinemaResult({
                         data: readRecords(response),
@@ -71,6 +87,7 @@ function SeatManagement() {
                 }
             })
             .catch((error) => {
+
                 if (active) {
                     setCinemaResult({
                         data: [],
@@ -88,7 +105,7 @@ function SeatManagement() {
 
     }, []);
 
-    // Load halls for selected cinema
+    // Load halls for the selected cinema
     useEffect(() => {
 
         if (!cinemaId) {
@@ -99,6 +116,7 @@ function SeatManagement() {
 
         getHallsByCinema(cinemaId)
             .then((response) => {
+
                 if (active) {
                     setHallResult({
                         data: readRecords(response),
@@ -107,6 +125,7 @@ function SeatManagement() {
                 }
             })
             .catch((error) => {
+
                 if (active) {
                     setHallResult({
                         data: [],
@@ -124,7 +143,7 @@ function SeatManagement() {
 
     }, [cinemaId]);
 
-    // Load physical seats for selected hall
+    // Load physical seats and refresh after CRUD operations
     useEffect(() => {
 
         if (!hallId) {
@@ -132,12 +151,14 @@ function SeatManagement() {
         }
 
         let active = true;
+
         const controller = new AbortController();
 
         fetchSeatsByHall(hallId, {
             signal: controller.signal
         })
             .then((response) => {
+
                 if (active) {
                     setSeatResult({
                         data: readRecords(response),
@@ -166,7 +187,7 @@ function SeatManagement() {
             controller.abort();
         };
 
-    }, [hallId]);
+    }, [hallId, refreshVersion]);
 
     const cinemas = cinemaResult?.data || [];
     const halls = hallResult?.data || [];
@@ -192,38 +213,101 @@ function SeatManagement() {
 
     const hasDraft = draftSeats !== null;
 
-    // Reset temporary configuration
+    // Reset temporary layout
     function resetDraft() {
+
         setRows("");
         setSeatsPerRow("");
         setStartingSeatNumber("1");
+
         setDraftSeats(null);
         setLayoutError("");
         setPreviewOpen(false);
     }
+
+    // Close seat record dialog
+    function closeSeatDialog() {
+
+        setDialogMode(null);
+        setSelectedSeat(null);
+    }
+
+    // Reload saved seats from backend
+    function refreshSeats() {
+
+        if (!hallId) {
+            return;
+        }
+
+        setSeatResult(null);
+
+        setRefreshVersion(
+            (previous) => previous + 1
+        );
+    }
+
+    // Called only after a successful API operation
+    function handleSeatSaved(message) {
+
+        closeSeatDialog();
+
+        setSuccessMessage(
+            message || "Seat operation completed successfully."
+        );
+
+        refreshSeats();
+    }
+
     function handleCinemaChange(event) {
 
         setCinemaId(event.target.value);
+
         setHallId("");
         setHallResult(null);
         setSeatResult(null);
-        setSelectedSeat(null);
-        setDialogMode(null);
 
+        setSuccessMessage("");
+
+        closeSeatDialog();
         resetDraft();
     }
 
     function handleHallChange(event) {
 
         setHallId(event.target.value);
-        setSeatResult(null);
-        setSelectedSeat(null);
-        setDialogMode(null);
 
+        setSeatResult(null);
+        setSuccessMessage("");
+
+        closeSeatDialog();
         resetDraft();
     }
 
-    // Generate a temporary layout without changing the database
+    // Open the individual seat creation form
+    function handleAddSeat() {
+
+        if (!canGenerate || hasDraft) {
+            return;
+        }
+
+        setSuccessMessage("");
+        setSelectedSeat(null);
+        setDialogMode("add");
+    }
+
+    // Open a saved seat record
+    function handleSeatClick(seat) {
+
+        if (!canGenerate || hasDraft) {
+            return;
+        }
+
+        setSuccessMessage("");
+        setSelectedSeat(seat);
+        setDialogMode("view");
+    }
+
+    // Generate a temporary layout
     function handleGenerateLayout() {
 
         if (!canGenerate) {
@@ -241,10 +325,12 @@ function SeatManagement() {
 
             setDraftSeats(generatedSeats);
             setLayoutError("");
-            setSelectedSeat(null);
-            setDialogMode(null);
+            setSuccessMessage("");
+
+            closeSeatDialog();
 
         } catch (error) {
+
             setLayoutError(error.message);
         }
     }
@@ -259,6 +345,7 @@ function SeatManagement() {
             <div className="seat-admin-heading">
 
                 <div>
+
                     <span className="seat-admin-eyebrow">
                         PHYSICAL SEAT CONFIGURATION
                     </span>
@@ -269,6 +356,7 @@ function SeatManagement() {
                         Layouts belong to halls. Booking availability
                         remains unique to each showtime.
                     </p>
+
                 </div>
 
                 <div className="seat-admin-actions">
@@ -296,6 +384,7 @@ function SeatManagement() {
                     </button>
 
                 </div>
+
             </div>
 
             <div className="seat-admin-selectors">
@@ -311,6 +400,7 @@ function SeatManagement() {
                             cinemas.length === 0
                         }
                     >
+
                         <option value="">
                             {cinemaLoading
                                 ? "Loading cinemas..."
@@ -329,6 +419,7 @@ function SeatManagement() {
                                 {cinema.name}
                             </option>
                         ))}
+
                     </select>
 
                     {cinemaResult?.error && (
@@ -336,6 +427,7 @@ function SeatManagement() {
                             {cinemaResult.error}
                         </small>
                     )}
+
                 </label>
 
                 <label>
@@ -350,6 +442,7 @@ function SeatManagement() {
                             halls.length === 0
                         }
                     >
+
                         <option value="">
                             {!cinemaId
                                 ? "Select cinema first"
@@ -370,6 +463,7 @@ function SeatManagement() {
                                 {hall.name}
                             </option>
                         ))}
+
                     </select>
 
                     {hallResult?.error && (
@@ -377,6 +471,7 @@ function SeatManagement() {
                             {hallResult.error}
                         </small>
                     )}
+
                 </label>
 
                 <div className="seat-admin-capacity">
@@ -388,12 +483,23 @@ function SeatManagement() {
                     )}
 
                     <strong>
-                        {canGenerate ? enabledCapacity : "—"}
+                        {canGenerate
+                            ? enabledCapacity
+                            : "\u2014"}
                     </strong>
 
                 </div>
 
             </div>
+
+            {successMessage && (
+                <p
+                    role="status"
+                    className="seat-admin-success"
+                >
+                    {successMessage}
+                </p>
+            )}
 
             <div className="seat-admin-editor">
 
@@ -417,6 +523,7 @@ function SeatManagement() {
                                 setLayoutError("");
                             }}
                         />
+
                     </label>
 
                     <label>
@@ -431,10 +538,13 @@ function SeatManagement() {
                             value={seatsPerRow}
                             disabled={!canGenerate}
                             onChange={(event) => {
-                                setSeatsPerRow(event.target.value);
+                                setSeatsPerRow(
+                                    event.target.value
+                                );
                                 setLayoutError("");
                             }}
                         />
+
                     </label>
 
                     <label>
@@ -453,6 +563,7 @@ function SeatManagement() {
                                 setLayoutError("");
                             }}
                         />
+
                     </label>
 
                     <button
@@ -508,10 +619,7 @@ function SeatManagement() {
                         type="button"
                         className="seat-admin-outline seat-admin-add"
                         disabled={!canGenerate || hasDraft}
-                        onClick={() => {
-                            setSelectedSeat(null);
-                            setDialogMode("add");
-                        }}
+                        onClick={handleAddSeat}
                     >
                         <Plus size={18} />
                         Add Individual Seat
@@ -551,6 +659,7 @@ function SeatManagement() {
                         ) && <Armchair size={48} />}
 
                         {!hallId ? (
+
                             <>
                                 <h3>No hall selected</h3>
 
@@ -572,6 +681,14 @@ function SeatManagement() {
                                 <p role="alert">
                                     {seatResult.error}
                                 </p>
+
+                                <button
+                                    type="button"
+                                    className="seat-admin-outline"
+                                    onClick={refreshSeats}
+                                >
+                                    Reload Seats
+                                </button>
                             </>
 
                         ) : hasDraft ? (
@@ -583,7 +700,7 @@ function SeatManagement() {
 
                                 <p>
                                     {draftSeats.length} draft seats
-                                    {" · "}
+                                    {" \u00b7 "}
                                     Not saved
                                 </p>
                             </>
@@ -604,15 +721,12 @@ function SeatManagement() {
                             <>
                                 <SeatLayoutGrid
                                     seats={seats}
-                                    onSeatClick={(seat) => {
-                                        setSelectedSeat(seat);
-                                        setDialogMode("view");
-                                    }}
+                                    onSeatClick={handleSeatClick}
                                 />
 
                                 <p>
                                     {enabledCapacity} active seats
-                                    {" · "}
+                                    {" \u00b7 "}
                                     {seats.length - enabledCapacity}
                                     {" unavailable seats"}
                                 </p>
@@ -628,13 +742,12 @@ function SeatManagement() {
 
             <SeatRecordDialog
                 mode={dialogMode}
+                hallId={hallId}
                 seat={selectedSeat}
                 seats={seats}
                 onModeChange={setDialogMode}
-                onClose={() => {
-                    setDialogMode(null);
-                    setSelectedSeat(null);
-                }}
+                onClose={closeSeatDialog}
+                onSaved={handleSeatSaved}
             />
 
             <SeatPreviewDialog

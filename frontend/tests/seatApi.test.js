@@ -1,4 +1,3 @@
-
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "vite";
@@ -252,7 +251,6 @@ test("releaseSeats propagates backend errors", async () => {
     );
 });
 
-
 const hallId = "65f200000000000000000201";
 
 test("fetchSeatsByHall sends correct GET request", async () => {
@@ -357,4 +355,330 @@ test("fetchSeatsByHall propagates backend errors", async () => {
         () => seatApi.fetchSeatsByHall(hallId),
         (error) => error.response.status === 404
     );
+});
+
+test("fetchSeatById sends correct GET request", async () => {
+    const expected = {
+        success: true,
+        data: { _id: seatIds[0] }
+    };
+
+    mockResponse((config) => {
+        assert.equal(config.method, "get");
+
+        assert.equal(
+            config.url,
+            `/api/seats/${seatIds[0]}`
+        );
+
+        return expected;
+    });
+
+    const result =
+        await seatApi.fetchSeatById(seatIds[0]);
+
+    assert.deepEqual(result, expected);
+});
+
+test("fetchSeatById forwards cancellation signal", async () => {
+    const controller = new AbortController();
+
+    mockResponse((config) => {
+        assert.equal(
+            config.signal,
+            controller.signal
+        );
+
+        return { success: true, data: {} };
+    });
+
+    await seatApi.fetchSeatById(seatIds[0], {
+        signal: controller.signal
+    });
+});
+
+test("fetchSeatById safely encodes seat ID", async () => {
+    mockResponse((config) => {
+        assert.equal(
+            config.url,
+            "/api/seats/invalid%2Fid"
+        );
+
+        return { success: true, data: {} };
+    });
+
+    await seatApi.fetchSeatById("invalid/id");
+});
+
+test("createSeat sends correct POST request and payload", async () => {
+    const seat = {
+        hallId,
+        row: "A",
+        seatNumber: 1,
+        seatType: "standard",
+        status: "active"
+    };
+
+    mockResponse((config) => {
+        assert.equal(config.method, "post");
+        assert.equal(config.url, "/api/seats");
+
+        assert.deepEqual(
+            JSON.parse(config.data),
+            seat
+        );
+
+        return {
+            success: true,
+            data: { ...seat, _id: seatIds[0] }
+        };
+    });
+
+    const result = await seatApi.createSeat(seat);
+
+    assert.equal(result.success, true);
+    assert.equal(result.data._id, seatIds[0]);
+});
+
+test("createSeat excludes temporary IDs and extra fields", async () => {
+    mockResponse((config) => {
+        const payload = JSON.parse(config.data);
+
+        assert.deepEqual(payload, {
+            hallId,
+            row: "B",
+            seatNumber: 2,
+            seatType: "premium",
+            status: "active"
+        });
+
+        return { success: true };
+    });
+
+    await seatApi.createSeat({
+        _id: "draft-B2",
+        hallId,
+        row: "B",
+        seatNumber: 2,
+        seatType: "premium",
+        status: "active",
+        temporary: true
+    });
+});
+
+test("updateSeat sends correct PUT request and payload", async () => {
+    mockResponse((config) => {
+        assert.equal(config.method, "put");
+
+        assert.equal(
+            config.url,
+            `/api/seats/${seatIds[0]}`
+        );
+
+        assert.deepEqual(
+            JSON.parse(config.data),
+            {
+                seatType: "premium",
+                status: "unavailable"
+            }
+        );
+
+        return { success: true };
+    });
+
+    const result = await seatApi.updateSeat(
+        seatIds[0],
+        {
+            seatType: "premium",
+            status: "unavailable"
+        }
+    );
+
+    assert.equal(result.success, true);
+});
+
+test("updateSeat excludes immutable seat fields", async () => {
+    mockResponse((config) => {
+        assert.deepEqual(
+            JSON.parse(config.data),
+            {
+                seatType: "standard",
+                status: "active"
+            }
+        );
+
+        return { success: true };
+    });
+
+    await seatApi.updateSeat(seatIds[0], {
+        hallId,
+        row: "Z",
+        seatNumber: 99,
+        seatType: "standard",
+        status: "active"
+    });
+});
+
+test("updateSeat safely encodes seat ID", async () => {
+    mockResponse((config) => {
+        assert.equal(
+            config.url,
+            "/api/seats/invalid%2Fid"
+        );
+
+        return { success: true };
+    });
+
+    await seatApi.updateSeat("invalid/id", {
+        status: "active"
+    });
+});
+
+test("deleteSeat sends correct DELETE request", async () => {
+    mockResponse((config) => {
+        assert.equal(config.method, "delete");
+
+        assert.equal(
+            config.url,
+            `/api/seats/${seatIds[0]}`
+        );
+
+        return {
+            success: true,
+            data: { id: seatIds[0] }
+        };
+    });
+
+    const result =
+        await seatApi.deleteSeat(seatIds[0]);
+
+    assert.equal(result.success, true);
+    assert.equal(result.data.id, seatIds[0]);
+});
+
+test("deleteSeat safely encodes seat ID", async () => {
+    mockResponse((config) => {
+        assert.equal(
+            config.url,
+            "/api/seats/invalid%2Fid"
+        );
+
+        return { success: true };
+    });
+
+    await seatApi.deleteSeat("invalid/id");
+});
+
+test("createSeat propagates duplicate seat conflict", async () => {
+    api.defaults.adapter = async () => {
+        const error = new Error(
+            "Seat already exists in this hall"
+        );
+
+        error.response = {
+            status: 409,
+            data: {
+                success: false,
+                message: error.message
+            }
+        };
+
+        throw error;
+    };
+
+    await assert.rejects(
+        () => seatApi.createSeat({
+            hallId,
+            row: "A",
+            seatNumber: 1,
+            seatType: "standard",
+            status: "active"
+        }),
+        (error) => error.response.status === 409
+    );
+});
+
+test("updateSeat propagates missing seat error", async () => {
+    api.defaults.adapter = async () => {
+        const error = new Error("Seat not found");
+
+        error.response = {
+            status: 404
+        };
+
+        throw error;
+    };
+
+    await assert.rejects(
+        () => seatApi.updateSeat(seatIds[0], {
+            status: "active"
+        }),
+        (error) => error.response.status === 404
+    );
+});
+
+test("deleteSeat propagates reservation conflict", async () => {
+    api.defaults.adapter = async () => {
+        const error = new Error(
+            "Seat has existing reservations"
+        );
+
+        error.response = {
+            status: 409,
+            data: {
+                success: false,
+                message: error.message
+            }
+        };
+
+        throw error;
+    };
+
+    await assert.rejects(
+        () => seatApi.deleteSeat(seatIds[0]),
+        (error) => error.response.status === 409
+    );
+});
+
+test("admin seat APIs propagate authentication unavailable errors", async () => {
+    api.defaults.adapter = async () => {
+        const error = new Error(
+            "Admin authentication is not configured"
+        );
+
+        error.response = {
+            status: 503,
+            data: {
+                success: false,
+                message: error.message
+            }
+        };
+
+        throw error;
+    };
+
+    const operations = [
+        () => seatApi.fetchSeatById(seatIds[0]),
+
+        () => seatApi.createSeat({
+            hallId,
+            row: "A",
+            seatNumber: 1,
+            seatType: "standard",
+            status: "active"
+        }),
+
+        () => seatApi.updateSeat(seatIds[0], {
+            status: "active"
+        }),
+
+        () => seatApi.deleteSeat(seatIds[0])
+    ];
+
+    for (const operation of operations) {
+        await assert.rejects(
+            operation,
+            (error) => error.response.status === 503
+        );
+    }
 });
