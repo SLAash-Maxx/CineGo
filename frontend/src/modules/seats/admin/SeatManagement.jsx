@@ -1,7 +1,182 @@
+import { useEffect, useState } from "react";
 import { Eye, Check, Plus, Armchair } from "lucide-react";
+
+import {
+    getCinemas,
+    getHallsByCinema
+} from "../../cinemas/services/cinemaService";
+
+import { fetchSeatsByHall } from "../services/seatApi";
+
 import "./SeatManagement.css";
 
+function readRecords(response) {
+    if (
+        response?.success !== true ||
+        !Array.isArray(response.data)
+    ) {
+        throw new Error("Invalid API response");
+    }
+
+    return response.data;
+}
+
+function getErrorMessage(error, fallback) {
+    return error?.response?.data?.message || fallback;
+}
+
 function SeatManagement() {
+
+    const [cinemaId, setCinemaId] = useState("");
+    const [hallId, setHallId] = useState("");
+
+    const [cinemaResult, setCinemaResult] = useState(null);
+    const [hallResult, setHallResult] = useState(null);
+    const [seatResult, setSeatResult] = useState(null);
+
+    // Load cinema branches
+    useEffect(() => {
+
+        let active = true;
+
+        getCinemas()
+            .then((response) => {
+                if (active) {
+                    setCinemaResult({
+                        data: readRecords(response),
+                        error: ""
+                    });
+                }
+            })
+            .catch((error) => {
+                if (active) {
+                    setCinemaResult({
+                        data: [],
+                        error: getErrorMessage(
+                            error,
+                            "Unable to load cinema branches."
+                        )
+                    });
+                }
+            });
+
+        return () => {
+            active = false;
+        };
+
+    }, []);
+
+    // Load halls for the selected cinema
+    useEffect(() => {
+
+        if (!cinemaId) {
+            return;
+        }
+
+        let active = true;
+
+        getHallsByCinema(cinemaId)
+            .then((response) => {
+                if (active) {
+                    setHallResult({
+                        data: readRecords(response),
+                        error: ""
+                    });
+                }
+            })
+            .catch((error) => {
+                if (active) {
+                    setHallResult({
+                        data: [],
+                        error: getErrorMessage(
+                            error,
+                            "Unable to load halls."
+                        )
+                    });
+                }
+            });
+
+        return () => {
+            active = false;
+        };
+
+    }, [cinemaId]);
+
+    // Load physical seats for the selected hall
+    useEffect(() => {
+
+        if (!hallId) {
+            return;
+        }
+
+        let active = true;
+
+        const controller = new AbortController();
+
+        fetchSeatsByHall(hallId, {
+            signal: controller.signal
+        })
+            .then((response) => {
+                if (active) {
+                    setSeatResult({
+                        data: readRecords(response),
+                        error: ""
+                    });
+                }
+            })
+            .catch((error) => {
+                if (
+                    active &&
+                    !controller.signal.aborted
+                ) {
+                    setSeatResult({
+                        data: [],
+                        error: getErrorMessage(
+                            error,
+                            "Unable to load seat layout."
+                        )
+                    });
+                }
+            });
+
+        return () => {
+            active = false;
+            controller.abort();
+        };
+
+    }, [hallId]);
+
+    const cinemas = cinemaResult?.data || [];
+    const halls = hallResult?.data || [];
+    const seats = seatResult?.data || [];
+
+    const enabledCapacity = seats.filter(
+        (seat) => seat.status === "active"
+    ).length;
+
+    const cinemaLoading = cinemaResult === null;
+
+    const hallLoading =
+        Boolean(cinemaId) && hallResult === null;
+
+    const seatLoading =
+        Boolean(hallId) && seatResult === null;
+
+    function handleCinemaChange(event) {
+
+        setCinemaId(event.target.value);
+
+        setHallId("");
+        setHallResult(null);
+        setSeatResult(null);
+    }
+
+    function handleHallChange(event) {
+
+        setHallId(event.target.value);
+        setSeatResult(null);
+    }
+
     return (
         <section className="seat-admin-page">
 
@@ -20,6 +195,7 @@ function SeatManagement() {
                 </div>
 
                 <div className="seat-admin-actions">
+
                     <button
                         type="button"
                         className="seat-admin-outline"
@@ -37,6 +213,7 @@ function SeatManagement() {
                         <Check size={18} />
                         Save Layout
                     </button>
+
                 </div>
             </div>
 
@@ -44,21 +221,93 @@ function SeatManagement() {
 
                 <label>
                     Cinema Branch
-                    <select disabled>
-                        <option>Select cinema</option>
+
+                    <select
+                        value={cinemaId}
+                        onChange={handleCinemaChange}
+                        disabled={
+                            cinemaLoading ||
+                            cinemas.length === 0
+                        }
+                    >
+                        <option value="">
+                            {cinemaLoading
+                                ? "Loading cinemas..."
+                                : cinemaResult?.error
+                                    ? "Unable to load cinemas"
+                                    : cinemas.length === 0
+                                        ? "No cinemas available"
+                                        : "Select cinema"}
+                        </option>
+
+                        {cinemas.map((cinema) => (
+                            <option
+                                key={cinema._id}
+                                value={cinema._id}
+                            >
+                                {cinema.name}
+                            </option>
+                        ))}
                     </select>
+
+                    {cinemaResult?.error && (
+                        <small role="alert">
+                            {cinemaResult.error}
+                        </small>
+                    )}
                 </label>
 
                 <label>
                     Hall
-                    <select disabled>
-                        <option>Select hall</option>
+
+                    <select
+                        value={hallId}
+                        onChange={handleHallChange}
+                        disabled={
+                            !cinemaId ||
+                            hallLoading ||
+                            halls.length === 0
+                        }
+                    >
+                        <option value="">
+                            {!cinemaId
+                                ? "Select cinema first"
+                                : hallLoading
+                                    ? "Loading halls..."
+                                    : hallResult?.error
+                                        ? "Unable to load halls"
+                                        : halls.length === 0
+                                            ? "No halls available"
+                                            : "Select hall"}
+                        </option>
+
+                        {halls.map((hall) => (
+                            <option
+                                key={hall._id}
+                                value={hall._id}
+                            >
+                                {hall.name}
+                            </option>
+                        ))}
                     </select>
+
+                    {hallResult?.error && (
+                        <small role="alert">
+                            {hallResult.error}
+                        </small>
+                    )}
                 </label>
 
                 <div className="seat-admin-capacity">
                     <span>Enabled Capacity</span>
-                    <strong>—</strong>
+
+                    <strong>
+                        {hallId &&
+                        seatResult &&
+                        !seatResult.error
+                            ? enabledCapacity
+                            : "—"}
+                    </strong>
                 </div>
 
             </div>
@@ -145,15 +394,53 @@ function SeatManagement() {
                         SCREEN
                     </div>
 
-                    <div className="seat-admin-empty">
+                    <div
+                        className="seat-admin-empty"
+                        aria-live="polite"
+                    >
                         <Armchair size={48} />
 
-                        <h3>No hall selected</h3>
+                        {!hallId ? (
+                            <>
+                                <h3>No hall selected</h3>
 
-                        <p>
-                            Select a cinema and hall to view
-                            the seat layout.
-                        </p>
+                                <p>
+                                    Select a cinema and hall to view
+                                    the seat layout.
+                                </p>
+                            </>
+                        ) : seatLoading ? (
+                            <h3>Loading seat layout...</h3>
+                        ) : seatResult?.error ? (
+                            <>
+                                <h3>Seat layout unavailable</h3>
+
+                                <p role="alert">
+                                    {seatResult.error}
+                                </p>
+                            </>
+                        ) : seats.length === 0 ? (
+                            <>
+                                <h3>No seats configured</h3>
+
+                                <p>
+                                    This hall does not have any
+                                    physical seats yet.
+                                </p>
+                            </>
+                        ) : (
+                            <>
+                                <h3>{seats.length} seats loaded</h3>
+
+                                <p>
+                                    {enabledCapacity} active seats
+                                    {" · "}
+                                    {seats.length - enabledCapacity}
+                                    {" unavailable seats"}
+                                </p>
+                            </>
+                        )}
+
                     </div>
 
                 </div>

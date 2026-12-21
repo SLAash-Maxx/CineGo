@@ -251,3 +251,110 @@ test("releaseSeats propagates backend errors", async () => {
         (error) => error.response.status === 503
     );
 });
+
+
+const hallId = "65f200000000000000000201";
+
+test("fetchSeatsByHall sends correct GET request", async () => {
+    mockResponse((config) => {
+        assert.equal(config.method, "get");
+
+        assert.equal(
+            config.url,
+            `/api/seats/hall/${hallId}`
+        );
+
+        return {
+            success: true,
+            data: []
+        };
+    });
+
+    const result =
+        await seatApi.fetchSeatsByHall(hallId);
+
+    assert.equal(result.success, true);
+    assert.deepEqual(result.data, []);
+});
+
+test("fetchSeatsByHall preserves response metadata", async () => {
+    const expected = {
+        success: true,
+        data: [
+            {
+                _id: seatIds[0],
+                row: "A",
+                seatNumber: 1,
+                seatType: "standard",
+                status: "active"
+            }
+        ],
+        capacity: 1,
+        totalSeats: 1,
+        unavailableSeats: 0
+    };
+
+    mockResponse(() => expected);
+
+    const result =
+        await seatApi.fetchSeatsByHall(hallId);
+
+    assert.deepEqual(result, expected);
+});
+
+test("fetchSeatsByHall forwards cancellation signal", async () => {
+    const controller = new AbortController();
+
+    mockResponse((config) => {
+        assert.equal(
+            config.signal,
+            controller.signal
+        );
+
+        return {
+            success: true,
+            data: []
+        };
+    });
+
+    await seatApi.fetchSeatsByHall(hallId, {
+        signal: controller.signal
+    });
+});
+
+test("fetchSeatsByHall safely encodes hall ID", async () => {
+    mockResponse((config) => {
+        assert.equal(
+            config.url,
+            "/api/seats/hall/invalid%2Fid"
+        );
+
+        return {
+            success: true,
+            data: []
+        };
+    });
+
+    await seatApi.fetchSeatsByHall("invalid/id");
+});
+
+test("fetchSeatsByHall propagates backend errors", async () => {
+    api.defaults.adapter = async () => {
+        const error = new Error("Hall not found");
+
+        error.response = {
+            status: 404,
+            data: {
+                success: false,
+                message: "Hall not found"
+            }
+        };
+
+        throw error;
+    };
+
+    await assert.rejects(
+        () => seatApi.fetchSeatsByHall(hallId),
+        (error) => error.response.status === 404
+    );
+});
