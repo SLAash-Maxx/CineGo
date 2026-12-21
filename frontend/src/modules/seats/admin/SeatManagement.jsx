@@ -1,3 +1,4 @@
+import SeatLayoutGrid from "../components/SeatLayoutGrid";
 import { useEffect, useState } from "react";
 import { Eye, Check, Plus, Armchair } from "lucide-react";
 
@@ -303,8 +304,8 @@ function SeatManagement() {
 
                     <strong>
                         {hallId &&
-                        seatResult &&
-                        !seatResult.error
+                            seatResult &&
+                            !seatResult.error
                             ? enabledCapacity
                             : "—"}
                     </strong>
@@ -398,7 +399,12 @@ function SeatManagement() {
                         className="seat-admin-empty"
                         aria-live="polite"
                     >
-                        <Armchair size={48} />
+                        {(
+                            !hallId ||
+                            seatLoading ||
+                            Boolean(seatResult?.error) ||
+                            seats.length === 0
+                        ) && <Armchair size={48} />}
 
                         {!hallId ? (
                             <>
@@ -430,7 +436,7 @@ function SeatManagement() {
                             </>
                         ) : (
                             <>
-                                <h3>{seats.length} seats loaded</h3>
+                                <SeatLayoutGrid seats={seats} />
 
                                 <p>
                                     {enabledCapacity} active seats
