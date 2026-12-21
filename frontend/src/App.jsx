@@ -4,6 +4,7 @@ import {
     Route
 } from "react-router-dom";
 
+import SeatManagement from "./modules/seats/admin/SeatManagement";
 import AdminLayout from "./layouts/AdminLayout";
 import CustomerLayout from "./layouts/CustomerLayout";
 import Placeholder from "./components/Placeholder";
@@ -92,10 +93,7 @@ function App() {
                         <ShowtimeManagement />
                     } />
 
-                    <Route path="seats" element={
-                        <Placeholder title="Seat Management"
-                            description="Member 5 Module" />
-                    } />
+                    <Route path="seats" element={<SeatManagement />} />
 
                     <Route path="bookings" element={
                         <Placeholder title="Booking Management"
