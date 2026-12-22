@@ -1,4 +1,11 @@
-import {BrowserRouter,Routes,Route} from "react-router-dom";
+import {
+    BrowserRouter,
+    Routes,
+    Route
+} from "react-router-dom";
+
+import SeatManagement from "./modules/seats/admin/SeatManagement";
+import SeatSelection from "./modules/seats/customer/SeatSelection";
 import AdminLayout from "./layouts/AdminLayout";
 import CustomerLayout from "./layouts/CustomerLayout";
 import Placeholder from "./components/Placeholder";
@@ -19,28 +26,39 @@ function App() {
                 <Route path="/" element={<CustomerLayout />}>
 
                     <Route index element={
-                        <Placeholder title="Home"
-                            description="Welcome to CineGo" />
+                        <Placeholder
+                            title="Home"
+                            description="Welcome to CineGo"
+                        />
                     } />
 
                     <Route path="movies" element={
-                        <Placeholder title="Movies"
-                            description="Movie Management" />
+                        <Placeholder
+                            title="Movies"
+                            description="Movie Management"
+                        />
                     } />
 
                     <Route path="cinemas" element={
-                        <Placeholder title="Cinemas"
-                            description="Cinema Management" />
+                        <Placeholder
+                            title="Cinemas"
+                            description="Cinema Management"
+                        />
                     } />
 
                     <Route path="showtimes" element={
                         <ShowtimeBrowser />
                     } />
 
-                    <Route path="seats" element={
-                        <Placeholder title="Select Seats"
-                            description="Seat Management" />
-                    } />
+                    <Route
+                        path="seats"
+                        element={<SeatSelection />}
+                    />
+
+                    <Route
+                        path="seats/:showtimeId"
+                        element={<SeatSelection />}
+                    />
 
                     <Route path="booking" element={
                         <Checkout />
@@ -57,13 +75,17 @@ function App() {
                     />
 
                     <Route path="login" element={
-                        <Placeholder title="Login"
-                            description="User Management" />
+                        <Placeholder
+                            title="Login"
+                            description="User Management"
+                        />
                     } />
 
                     <Route path="register" element={
-                        <Placeholder title="Register"
-                            description="User Registration" />
+                        <Placeholder
+                            title="Register"
+                            description="User Registration"
+                        />
                     } />
 
                 </Route>
@@ -72,36 +94,46 @@ function App() {
 
                 <Route path="/admin" element={<AdminLayout />}>
 
-
                     <Route index element={
-                        <Placeholder title="Dashboard"
-                            description="CineGo Administration" />
+                        <Placeholder
+                            title="Dashboard"
+                            description="CineGo Administration"
+                        />
                     } />
 
                     <Route path="users" element={
-                        <Placeholder title="User Management"
-                            description="Member 1 Module" />
+                        <Placeholder
+                            title="User Management"
+                            description="Member 1 Module"
+                        />
                     } />
 
                     <Route path="movies" element={
-                        <Placeholder title="Movie Management"
-                            description="Member 2 Module" />
+                        <Placeholder
+                            title="Movie Management"
+                            description="Member 2 Module"
+                        />
                     } />
 
-                    <Route path="cinemas" element={<AdminCinemasPage />} />
+                    <Route
+                        path="cinemas"
+                        element={<AdminCinemasPage />}
+                    />
 
                     <Route path="showtimes" element={
                         <ShowtimeManagement />
                     } />
 
-                    <Route path="seats" element={
-                        <Placeholder title="Seat Management"
-                            description="Member 5 Module" />
-                    } />
+                    <Route
+                        path="seats"
+                        element={<SeatManagement />}
+                    />
 
                     <Route path="bookings" element={
-                        <Placeholder title="Booking Management"
-                            description="Member 6 Module" />
+                        <Placeholder
+                            title="Booking Management"
+                            description="Member 6 Module"
+                        />
                     } />
 
                 </Route>
@@ -109,8 +141,10 @@ function App() {
                 {/* Not Found */}
 
                 <Route path="*" element={
-                    <Placeholder title="404"
-                        description="Page Not Found" />
+                    <Placeholder
+                        title="404"
+                        description="Page Not Found"
+                    />
                 } />
 
             </Routes>
