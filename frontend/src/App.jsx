@@ -8,10 +8,13 @@ import AdminLayout from "./layouts/AdminLayout";
 import CustomerLayout from "./layouts/CustomerLayout";
 import Placeholder from "./components/Placeholder";
 import RegisterPage from "./modules/users/customer/RegisterPage";
+import LoginPage from "./modules/users/customer/LoginPage";
+import AuthProvider from "./context/AuthProvider";
 
 function App() {
     return (
         <BrowserRouter>
+            <AuthProvider>
             <Routes>
 
                 {/* Customer Routes */}
@@ -53,10 +56,7 @@ function App() {
                             description="Booking History" />
                     } />
 
-                    <Route path="login" element={
-                        <Placeholder title="Login"
-                            description="User Management" />
-                    } />
+                    <Route path="login" element={<LoginPage />} />
 
                     <Route path="register" element={<RegisterPage />} />
 
@@ -111,6 +111,7 @@ function App() {
                 } />
 
             </Routes>
+            </AuthProvider>
         </BrowserRouter>
     );
 }
