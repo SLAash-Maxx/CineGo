@@ -1,0 +1,27 @@
+.register-card {
+    max-width: 440px;
+    margin: 40px auto;
+    padding: 32px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--border-radius);
+}
+
+.register-card h1 {
+    margin-top: 0;
+}
+
+.register-error {
+    color: var(--danger);
+    font-size: 14px;
+}
+
+.register-footer {
+    margin-bottom: 0;
+    color: var(--text-secondary);
+    font-size: 14px;
+}
+
+.register-link {
+    color: var(--primary);
+}

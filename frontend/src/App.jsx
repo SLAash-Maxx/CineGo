@@ -7,6 +7,7 @@ import {
 import AdminLayout from "./layouts/AdminLayout";
 import CustomerLayout from "./layouts/CustomerLayout";
 import Placeholder from "./components/Placeholder";
+import RegisterPage from "./modules/users/customer/RegisterPage";
 
 function App() {
     return (
@@ -57,17 +58,13 @@ function App() {
                             description="User Management" />
                     } />
 
-                    <Route path="register" element={
-                        <Placeholder title="Register"
-                            description="User Registration" />
-                    } />
+                    <Route path="register" element={<RegisterPage />} />
 
                 </Route>
 
                 {/* Admin Routes */}
 
                 <Route path="/admin" element={<AdminLayout />}>
-
 
                     <Route index element={
                         <Placeholder title="Dashboard"
