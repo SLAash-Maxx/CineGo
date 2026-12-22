@@ -2,6 +2,7 @@ const seatRoutes = require("./routes/seatRoutes");
 
 const express = require("express");
 const cors = require("cors");
+const movieRoutes = require("./routes/movieRoutes");
 const cinemaRoutes = require("./routes/cinemaRoutes");
 const hallRoutes = require("./routes/hallRoutes");
 
@@ -29,6 +30,7 @@ app.get("/api/health", (req, res) => {
     });
 });
 
+app.use("/api/movies", movieRoutes);
 app.use("/api/cinemas", cinemaRoutes);
 app.use("/api/halls", hallRoutes);
 

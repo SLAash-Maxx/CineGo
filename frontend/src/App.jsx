@@ -9,6 +9,8 @@ import SeatSelection from "./modules/seats/customer/SeatSelection";
 import AdminLayout from "./layouts/AdminLayout";
 import CustomerLayout from "./layouts/CustomerLayout";
 import Placeholder from "./components/Placeholder";
+import AdminMoviesPage from "./modules/movies/admin/AdminMoviesPage";
+import CustomerMoviesPage from "./modules/movies/customer/CustomerMoviesPage";
 import AdminCinemasPage from "./modules/cinemas/admin/AdminCinemasPage";
 import ShowtimeManagement from "./modules/showtimes/admin/ShowtimeManagement";
 import ShowtimeBrowser from "./modules/showtimes/customer/ShowtimeBrowser";
@@ -32,12 +34,7 @@ function App() {
                         />
                     } />
 
-                    <Route path="movies" element={
-                        <Placeholder
-                            title="Movies"
-                            description="Movie Management"
-                        />
-                    } />
+                    <Route path="movies" element={<CustomerMoviesPage />} />
 
                     <Route path="cinemas" element={
                         <Placeholder
@@ -108,12 +105,7 @@ function App() {
                         />
                     } />
 
-                    <Route path="movies" element={
-                        <Placeholder
-                            title="Movie Management"
-                            description="Member 2 Module"
-                        />
-                    } />
+                    <Route path="movies" element={<AdminMoviesPage />} />
 
                     <Route
                         path="cinemas"
