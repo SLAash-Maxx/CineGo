@@ -10,6 +10,7 @@ import Placeholder from "./components/Placeholder";
 import RegisterPage from "./modules/users/customer/RegisterPage";
 import LoginPage from "./modules/users/customer/LoginPage";
 import AuthProvider from "./context/AuthProvider";
+import ProfilePage from "./modules/users/customer/ProfilePage";
 
 function App() {
     return (
@@ -59,6 +60,8 @@ function App() {
                     <Route path="login" element={<LoginPage />} />
 
                     <Route path="register" element={<RegisterPage />} />
+
+                    <Route path="profile" element={<ProfilePage />} />
 
                 </Route>
 

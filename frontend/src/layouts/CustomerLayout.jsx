@@ -22,6 +22,7 @@ function CustomerLayout() {
                     <NavLink to="/my-bookings">
                         My Bookings
                     </NavLink>
+                    {user && <NavLink to="/profile">Profile</NavLink>}
                 </nav>
 
                                 {user ? (
