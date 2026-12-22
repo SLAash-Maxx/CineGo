@@ -1,9 +1,4 @@
-import {
-    BrowserRouter,
-    Routes,
-    Route
-} from "react-router-dom";
-
+import {BrowserRouter,Routes,Route} from "react-router-dom";
 import AdminLayout from "./layouts/AdminLayout";
 import CustomerLayout from "./layouts/CustomerLayout";
 import Placeholder from "./components/Placeholder";
@@ -12,6 +7,7 @@ import ShowtimeManagement from "./modules/showtimes/admin/ShowtimeManagement";
 import ShowtimeBrowser from "./modules/showtimes/customer/ShowtimeBrowser";
 import Checkout from "./modules/bookings/customer/Checkout";
 import BookingConfirmation from "./modules/bookings/customer/BookingConfirmation";
+import MyBookings from "./modules/bookings/customer/MyBookings";
 
 function App() {
     return (
@@ -55,10 +51,10 @@ function App() {
                         element={<BookingConfirmation />}
                     />
 
-                    <Route path="my-bookings" element={
-                        <Placeholder title="My Bookings"
-                            description="Booking History" />
-                    } />
+                    <Route
+                        path="my-bookings"
+                        element={<MyBookings />}
+                    />
 
                     <Route path="login" element={
                         <Placeholder title="Login"
