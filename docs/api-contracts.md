@@ -207,3 +207,22 @@ be sent to authorized users or admins.
 - req.user: { id, role }
 - Middleware: requireAuth, requireRole("admin")
 - Logout: client deletes the token
+
+## Auth and Users API (Member 1)
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| POST | /api/auth/register | public | Create a customer account |
+| POST | /api/auth/login | public | Returns `{ token, user }` |
+| GET | /api/users/me | logged in | Own profile |
+| PUT | /api/users/me | logged in | Update `name`, `phone` only |
+
+Send `Authorization: Bearer <token>` on protected routes.
+
+Protecting a route:
+```js
+const { requireAuth, requireRole } = require("../middleware/auth");
+router.post("/", requireAuth, requireRole("admin"), handler);
+```
+`req.user` is `{ id, role }`. Responses use the shared `{ success, message, data }` shape.
+Errors: 400 invalid input, 401 not logged in, 403 wrong role, 409 duplicate email.
