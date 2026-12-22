@@ -1,4 +1,11 @@
-import { useEffect, useState } from "react";
+import {
+    useEffect,
+    useState,
+    useCallback,
+    useRef
+} from "react";
+
+import SeatHoldPanel from "../components/SeatHoldPanel";
 
 import {
     Link,
@@ -170,6 +177,25 @@ function SeatSelectionContent({ showtimeId }) {
 
     const [retry, setRetry] = useState(0);
 
+    const [activeHold, setActiveHold] = useState(null);
+    const [holdBusy, setHoldBusy] = useState(false);
+
+    const subscriptionRef = useRef(null);
+
+    const refreshAvailability = useCallback(() => {
+        subscriptionRef.current?.refresh();
+    }, []);
+
+    const handleHoldChange = useCallback((nextHold) => {
+        setActiveHold(nextHold);
+
+        if (nextHold) {
+            setSelectedIds(nextHold.seatIds);
+        } else {
+            setSelectedIds([]);
+        }
+    }, []);
+
     useEffect(() => {
         const controller = new AbortController();
 
@@ -291,7 +317,10 @@ function SeatSelectionContent({ showtimeId }) {
             }
         });
 
+        subscriptionRef.current = subscription;
+
         return () => {
+            subscriptionRef.current = null;
             subscription.unsubscribe();
         };
     }, [showtimeId, retry]);
@@ -300,12 +329,15 @@ function SeatSelectionContent({ showtimeId }) {
 
     const rows = groupSeatsByRow(seats);
 
+    const displayedIds =
+        activeHold?.seatIds ?? selectedIds;
+
     const selectedSeats = getSelectedSeats(
-        selectedIds,
+        displayedIds,
         seats
     );
 
-    const selectedSet = new Set(selectedIds);
+    const selectedSet = new Set(displayedIds);
 
     const availableCount = seats.filter(
         isSeatSelectable
@@ -361,7 +393,12 @@ function SeatSelectionContent({ showtimeId }) {
     );
 
     function handleSeatClick(seat) {
-        if (!ready || !isSeatSelectable(seat)) {
+        if (
+            !ready ||
+            holdBusy ||
+            activeHold ||
+            !isSeatSelectable(seat)
+        ) {
             return;
         }
 
@@ -601,7 +638,9 @@ function SeatSelectionContent({ showtimeId }) {
                                                         `cs-seat cs-seat-${state}`
                                                     }
                                                     disabled={
-                                                        !isSeatSelectable(seat)
+                                                        !isSeatSelectable(seat) ||
+                                                        Boolean(activeHold) ||
+                                                        holdBusy
                                                     }
                                                     aria-pressed={
                                                         state === "selected"
@@ -682,7 +721,7 @@ function SeatSelectionContent({ showtimeId }) {
                                         onClick={() =>
                                             handleSeatClick(seat)
                                         }
-                                        disabled={!ready}
+                                        disabled={!ready || Boolean(activeHold) || holdBusy}
                                         aria-label={
                                             `Remove ${getSeatLabel(seat)}`
                                         }
@@ -726,7 +765,7 @@ function SeatSelectionContent({ showtimeId }) {
                         </strong>
                     </div>
 
-                    {selectedSeats.length > 0 && (
+                    {selectedSeats.length > 0 && !activeHold && !holdBusy && (
                         <button
                             type="button"
                             className="cs-clear"
@@ -735,6 +774,15 @@ function SeatSelectionContent({ showtimeId }) {
                             Clear Selection
                         </button>
                     )}
+
+                    <SeatHoldPanel
+                        showtimeId={showtimeId}
+                        selectedIds={selectedIds}
+                        disabled={!ready || !hasPrice}
+                        onHoldChange={handleHoldChange}
+                        onBusyChange={setHoldBusy}
+                        onRefresh={refreshAvailability}
+                    />
 
                     <button
                         type="button"
@@ -746,8 +794,9 @@ function SeatSelectionContent({ showtimeId }) {
                     </button>
 
                     <p className="cs-note">
-                        Seats are not reserved yet.
-                        Checkout is currently unavailable.
+                        {activeHold
+                            ? "Your seats are temporarily reserved. Checkout integration is pending."
+                            : "Hold your selected seats before continuing."}
                     </p>
 
                 </aside>
