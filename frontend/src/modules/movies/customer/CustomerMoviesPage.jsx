@@ -32,51 +32,43 @@ const formatReleaseDate = (value) => {
     }).format(parsed);
 };
 
-const isSafeExternalUrl = (value) => {
-    if (!value) {
-        return false;
-    }
-    try {
-        const parsed = new URL(value);
-        return parsed.protocol === "http:" || parsed.protocol === "https:";
-    } catch {
-        return false;
-    }
-};
-
 const getTitleInitials = (title = "") => {
-    return title
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((word) => word[0]?.toUpperCase() || "")
-        .join("") || "CG";
+    return (
+        title
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((word) => word[0]?.toUpperCase() || "")
+            .join("") || "CG"
+    );
 };
 
 function MoviePosterCard({ movie }) {
     const [posterFailed, setPosterFailed] = useState(false);
     const releaseText = formatReleaseDate(movie.releaseDate);
-    const hasTrailer = isSafeExternalUrl(movie.trailerUrl);
+    const detailsPath = `/movies/${movie._id}`;
 
     return (
         <article className="movie-card">
             <div className="movie-card-poster-wrap">
-                {movie.posterUrl && !posterFailed ? (
-                    <img
-                        src={movie.posterUrl}
-                        alt={movie.title}
-                        className="movie-card-poster"
-                        loading="lazy"
-                        onError={() => setPosterFailed(true)}
-                    />
-                ) : (
-                    <div className="movie-card-poster-fallback">
-                        <span className="movie-card-poster-initials">
-                            {getTitleInitials(movie.title)}
-                        </span>
-                        <span>No Poster Available</span>
-                    </div>
-                )}
+                <Link to={detailsPath} className="movie-card-poster-link">
+                    {movie.posterUrl && !posterFailed ? (
+                        <img
+                            src={movie.posterUrl}
+                            alt={movie.title}
+                            className="movie-card-poster"
+                            loading="lazy"
+                            onError={() => setPosterFailed(true)}
+                        />
+                    ) : (
+                        <div className="movie-card-poster-fallback">
+                            <span className="movie-card-poster-initials">
+                                {getTitleInitials(movie.title)}
+                            </span>
+                            <span>No Poster Available</span>
+                        </div>
+                    )}
+                </Link>
 
                 {STATUS_LABELS[movie.status] && (
                     <span className={`movie-card-status movie-card-status-${movie.status}`}>
@@ -86,7 +78,11 @@ function MoviePosterCard({ movie }) {
             </div>
 
             <div className="movie-card-body">
-                <h2 className="movie-card-title">{movie.title}</h2>
+                <h2 className="movie-card-title">
+                    <Link to={detailsPath} className="movie-card-title-link">
+                        {movie.title}
+                    </Link>
+                </h2>
 
                 <div className="movie-card-meta">
                     <span>{movie.language}</span>
@@ -114,22 +110,18 @@ function MoviePosterCard({ movie }) {
 
                 <div className="movie-card-actions">
                     <Link
+                        to={detailsPath}
+                        className="movie-card-link movie-card-link-secondary"
+                    >
+                        Details
+                    </Link>
+
+                    <Link
                         to={`/showtimes?movieId=${movie._id}`}
                         className="movie-card-link movie-card-link-primary"
                     >
-                        View Showtimes
+                        Showtimes
                     </Link>
-
-                    {hasTrailer && (
-                        <a
-                            href={movie.trailerUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="movie-card-link movie-card-link-secondary"
-                        >
-                            Trailer
-                        </a>
-                    )}
                 </div>
             </div>
         </article>

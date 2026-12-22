@@ -11,6 +11,7 @@ import CustomerLayout from "./layouts/CustomerLayout";
 import Placeholder from "./components/Placeholder";
 import AdminMoviesPage from "./modules/movies/admin/AdminMoviesPage";
 import CustomerMoviesPage from "./modules/movies/customer/CustomerMoviesPage";
+import MovieDetailsPage from "./modules/movies/customer/MovieDetailsPage";
 import AdminCinemasPage from "./modules/cinemas/admin/AdminCinemasPage";
 import ShowtimeManagement from "./modules/showtimes/admin/ShowtimeManagement";
 import ShowtimeBrowser from "./modules/showtimes/customer/ShowtimeBrowser";
@@ -35,6 +36,7 @@ function App() {
                     } />
 
                     <Route path="movies" element={<CustomerMoviesPage />} />
+                    <Route path="movies/:id" element={<MovieDetailsPage />} />
 
                     <Route path="cinemas" element={
                         <Placeholder
