@@ -1,0 +1,128 @@
+.cg-admin-halls-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+}
+
+.cg-halls-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.cg-halls-panel-header h2 {
+    margin: 0 0 6px;
+    font-size: 1.35rem;
+}
+
+.cg-halls-panel-subtitle {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.92rem;
+}
+
+.cg-halls-panel-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.cg-halls-toolbar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--border-radius);
+    padding: 16px;
+    display: grid;
+    grid-template-columns: 1.4fr 1.2fr 0.9fr auto;
+    gap: 14px;
+    align-items: end;
+}
+
+.cg-halls-toolbar .cg-input-group {
+    margin-bottom: 0;
+}
+
+.cg-halls-select-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.cg-halls-select-group label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+}
+
+.cg-halls-summary {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.cg-hall-summary-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.cg-hall-summary-pill strong {
+    color: var(--text);
+}
+
+.cg-hall-pill-active strong {
+    color: var(--success);
+}
+
+.cg-hall-pill-inactive strong {
+    color: var(--warning);
+}
+
+.cg-hall-name-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+}
+
+.cg-screen-type-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: rgba(229, 9, 20, 0.14);
+    border: 1px solid rgba(229, 9, 20, 0.35);
+    color: #FCA5A5;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.cg-capacity-derived {
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    font-style: italic;
+}
+
+.cg-halls-empty {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--border-radius);
+    padding: 24px;
+    text-align: center;
+    color: var(--text-secondary);
+}
+
+@media (max-width: 900px) {
+    .cg-halls-toolbar {
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    }
+}
