@@ -4,7 +4,7 @@ import "./CustomerLayout.css";
 import { useAuth } from "../hooks/useAuth";
 
 function CustomerLayout() {
-    const { user } = useAuth();
+    const { user, logout } = useAuth();
     return (
         <div className="customer-layout">
 
