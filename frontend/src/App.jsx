@@ -12,6 +12,7 @@ import Placeholder from "./components/Placeholder";
 import AdminMoviesPage from "./modules/movies/admin/AdminMoviesPage";
 import CustomerMoviesPage from "./modules/movies/customer/CustomerMoviesPage";
 import AdminCinemasPage from "./modules/cinemas/admin/AdminCinemasPage";
+import CustomerCinemasPage from "./modules/cinemas/customer/CustomerCinemasPage";
 import ShowtimeManagement from "./modules/showtimes/admin/ShowtimeManagement";
 import ShowtimeBrowser from "./modules/showtimes/customer/ShowtimeBrowser";
 import Checkout from "./modules/bookings/customer/Checkout";
@@ -36,12 +37,7 @@ function App() {
 
                     <Route path="movies" element={<CustomerMoviesPage />} />
 
-                    <Route path="cinemas" element={
-                        <Placeholder
-                            title="Cinemas"
-                            description="Cinema Management"
-                        />
-                    } />
+                    <Route path="cinemas" element={<CustomerCinemasPage />} />
 
                     <Route path="showtimes" element={
                         <ShowtimeBrowser />
