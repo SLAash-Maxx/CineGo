@@ -51,7 +51,9 @@ function AuthProvider({ children }) {
         setUser(newUser);
     }, []);
 
-    
+
+    const updateUser = useCallback((newUser) => setUser(newUser), []);
+
     useEffect(() => {
         if (!token || user) return;
         let cancelled = false;
@@ -62,7 +64,6 @@ function AuthProvider({ children }) {
         return () => { cancelled = true; };
     }, [token, user, logout]);
 
-    
     useEffect(() => {
         const id = api.interceptors.response.use(
             (response) => response,
@@ -76,8 +77,8 @@ function AuthProvider({ children }) {
     }, [logout]);
 
     const value = useMemo(
-        () => ({ user, token, loading, isAdmin: user?.role === "admin", login, logout }),
-        [user, token, loading, login, logout]
+        () => ({ user, token, loading, isAdmin: user?.role === "admin", login, logout, updateUser }),
+        [user, token, loading, login, logout, updateUser]
     );
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
