@@ -1,9 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
-import { Monitor, RefreshCw, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+    Monitor,
+    Pencil,
+    Plus,
+    PowerOff,
+    RefreshCw,
+    RotateCcw,
+    X
+} from "lucide-react";
 import Button from "../../../components/ui/Button";
 import DataTable from "../../../components/ui/DataTable";
 import Input from "../../../components/ui/Input";
-import { extractApiError, getHallsByCinema } from "../services/cinemaService";
+import ConfirmDeactivateModal from "./ConfirmDeactivateModal";
+import HallFormModal from "./HallFormModal";
+import {
+    deactivateHall,
+    extractApiError,
+    getHallsByCinema,
+    updateHall
+} from "../services/cinemaService";
 import "./AdminHallListPanel.css";
 
 function AdminHallListPanel({
@@ -14,9 +29,20 @@ function AdminHallListPanel({
     const [halls, setHalls] = useState([]);
     const [loadedKey, setLoadedKey] = useState("");
     const [error, setError] = useState("");
+    const [statusMessage, setStatusMessage] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
     const [screenSearch, setScreenSearch] = useState("");
     const [reloadTick, setReloadTick] = useState(0);
+    const [formState, setFormState] = useState({
+        open: false,
+        mode: "create",
+        hall: null,
+        sessionKey: 0
+    });
+    const [deactivateTarget, setDeactivateTarget] = useState(null);
+    const [deactivating, setDeactivating] = useState(false);
+    const [deactivateError, setDeactivateError] = useState("");
+    const [reactivatingId, setReactivatingId] = useState("");
 
     const effectiveCinemaId = useMemo(() => {
         if (selectedCinemaId && cinemas.some((c) => c._id === selectedCinemaId)) {
@@ -28,6 +54,11 @@ function AdminHallListPanel({
     const selectedCinema = useMemo(
         () => cinemas.find((c) => c._id === effectiveCinemaId) || null,
         [cinemas, effectiveCinemaId]
+    );
+
+    const hasActiveCinema = useMemo(
+        () => cinemas.some((c) => c.status === "active"),
+        [cinemas]
     );
 
     const requestKey = effectiveCinemaId
@@ -71,6 +102,92 @@ function AdminHallListPanel({
     }, [effectiveCinemaId, statusFilter, reloadTick]);
 
     const loading = Boolean(requestKey) && loadedKey !== requestKey;
+
+    const handleRefresh = useCallback(() => {
+        setError("");
+        setReloadTick((prev) => prev + 1);
+    }, []);
+
+    const handleOpenCreate = () => {
+        setFormState((prev) => ({
+            open: true,
+            mode: "create",
+            hall: null,
+            sessionKey: prev.sessionKey + 1
+        }));
+    };
+
+    const handleOpenEdit = useCallback((hall) => {
+        setFormState((prev) => ({
+            open: true,
+            mode: "edit",
+            hall,
+            sessionKey: prev.sessionKey + 1
+        }));
+    }, []);
+
+    const handleCloseForm = () => {
+        setFormState((prev) => ({ ...prev, open: false }));
+    };
+
+    const handleHallSaved = (savedHall, mode) => {
+        const label = savedHall?.name ? `"${savedHall.name}"` : "Hall";
+        setStatusMessage(
+            mode === "edit"
+                ? `${label} updated successfully.`
+                : `${label} created successfully.`
+        );
+        if (savedHall?.cinemaId && savedHall.cinemaId !== effectiveCinemaId && onSelectCinema) {
+            onSelectCinema(savedHall.cinemaId);
+        }
+        handleRefresh();
+    };
+
+    const handleRequestDeactivate = useCallback((hall) => {
+        setDeactivateError("");
+        setDeactivateTarget(hall);
+    }, []);
+
+    const handleCloseDeactivate = () => {
+        if (!deactivating) {
+            setDeactivateTarget(null);
+            setDeactivateError("");
+        }
+    };
+
+    const handleConfirmDeactivate = async () => {
+        if (!deactivateTarget) return;
+
+        setDeactivating(true);
+        setDeactivateError("");
+
+        try {
+            await deactivateHall(deactivateTarget._id);
+            const label = deactivateTarget.name ? `"${deactivateTarget.name}"` : "Hall";
+            setStatusMessage(`${label} deactivated successfully.`);
+            setDeactivateTarget(null);
+            handleRefresh();
+        } catch (err) {
+            setDeactivateError(extractApiError(err, "Failed to deactivate hall."));
+        } finally {
+            setDeactivating(false);
+        }
+    };
+
+    const handleReactivateHall = useCallback(async (hall) => {
+        setReactivatingId(hall._id);
+        setError("");
+
+        try {
+            await updateHall(hall._id, { status: "active" });
+            setStatusMessage(`"${hall.name}" reactivated successfully.`);
+            handleRefresh();
+        } catch (err) {
+            setError(extractApiError(err, `Failed to reactivate "${hall.name}".`));
+        } finally {
+            setReactivatingId("");
+        }
+    }, [handleRefresh]);
 
     const visibleHalls = useMemo(() => {
         if (!effectiveCinemaId) return [];
@@ -126,14 +243,64 @@ function AdminHallListPanel({
                         {row.status === "active" ? "Active" : "Inactive"}
                     </span>
                 )
+            },
+            {
+                key: "actions",
+                label: "Actions",
+                render: (row) => (
+                    <div className="cg-row-actions">
+                        <Button
+                            variant="outline"
+                            className="cg-row-action-btn"
+                            onClick={() => handleOpenEdit(row)}
+                            aria-label={`Edit ${row.name}`}
+                        >
+                            <Pencil size={14} aria-hidden="true" />
+                            <span>Edit</span>
+                        </Button>
+
+                        {row.status === "active" ? (
+                            <Button
+                                variant="danger"
+                                className="cg-row-action-btn"
+                                onClick={() => handleRequestDeactivate(row)}
+                                aria-label={`Deactivate ${row.name}`}
+                            >
+                                <PowerOff size={14} aria-hidden="true" />
+                                <span>Deactivate</span>
+                            </Button>
+                        ) : (
+                            <Button
+                                variant="secondary"
+                                className="cg-row-action-btn"
+                                onClick={() => handleReactivateHall(row)}
+                                disabled={reactivatingId === row._id}
+                                aria-label={`Reactivate ${row.name}`}
+                            >
+                                <RotateCcw size={14} aria-hidden="true" />
+                                <span>
+                                    {reactivatingId === row._id
+                                        ? "Activating..."
+                                        : "Activate"}
+                                </span>
+                            </Button>
+                        )}
+                    </div>
+                )
             }
         ],
-        []
+        [
+            handleOpenEdit,
+            handleRequestDeactivate,
+            handleReactivateHall,
+            reactivatingId
+        ]
     );
 
     const handleCinemaChange = (event) => {
         const nextId = event.target.value;
         setError("");
+        setStatusMessage("");
         if (onSelectCinema) {
             onSelectCinema(nextId);
         }
@@ -144,10 +311,10 @@ function AdminHallListPanel({
         setStatusFilter(event.target.value);
     };
 
-    const handleRefresh = () => {
-        setError("");
-        setReloadTick((prev) => prev + 1);
-    };
+    const defaultModalCinemaId =
+        selectedCinema?.status === "active"
+            ? selectedCinema._id
+            : cinemas.find((c) => c.status === "active")?._id || "";
 
     return (
         <section
@@ -160,8 +327,8 @@ function AdminHallListPanel({
                     <h2 id="admin-halls-heading">Halls by Cinema Branch</h2>
                     <p className="cg-halls-panel-subtitle">
                         {selectedCinema
-                            ? `Viewing halls for ${selectedCinema.name} (${selectedCinema.location}).`
-                            : "Select a cinema branch to view its auditoriums and screen types."}
+                            ? `Managing halls for ${selectedCinema.name} (${selectedCinema.location}).`
+                            : "Select a cinema branch to view and manage its auditoriums."}
                     </p>
                 </div>
 
@@ -174,12 +341,21 @@ function AdminHallListPanel({
                         <RefreshCw size={16} aria-hidden="true" />
                         <span>Refresh Halls</span>
                     </Button>
+
+                    <Button
+                        variant="primary"
+                        onClick={handleOpenCreate}
+                        disabled={!hasActiveCinema}
+                    >
+                        <Plus size={16} aria-hidden="true" />
+                        <span>Add Hall</span>
+                    </Button>
                 </div>
             </header>
 
             {cinemas.length === 0 ? (
                 <div className="cg-halls-empty" role="status">
-                    No cinema branches available. Create or clear filters on a cinema branch above to inspect its halls.
+                    No cinema branches available. Create or clear filters on a cinema branch above to manage its halls.
                 </div>
             ) : (
                 <>
@@ -251,6 +427,20 @@ function AdminHallListPanel({
                         </span>
                     </div>
 
+                    {statusMessage && (
+                        <div className="cg-cinema-alert cg-cinema-alert-success" role="status" aria-live="polite">
+                            <span>{statusMessage}</span>
+                            <Button
+                                variant="outline"
+                                className="cg-row-action-btn"
+                                onClick={() => setStatusMessage("")}
+                                aria-label="Dismiss hall notification"
+                            >
+                                <X size={14} aria-hidden="true" />
+                            </Button>
+                        </div>
+                    )}
+
                     {error && (
                         <div className="cg-cinema-alert cg-cinema-alert-error" role="alert">
                             <span>{error}</span>
@@ -269,6 +459,29 @@ function AdminHallListPanel({
                     )}
                 </>
             )}
+
+            <HallFormModal
+                key={`${formState.mode}-${formState.hall?._id || "new"}-${formState.sessionKey}`}
+                open={formState.open}
+                mode={formState.mode}
+                initialData={formState.hall}
+                cinemas={cinemas}
+                defaultCinemaId={defaultModalCinemaId}
+                onClose={handleCloseForm}
+                onSaved={handleHallSaved}
+            />
+
+            <ConfirmDeactivateModal
+                open={Boolean(deactivateTarget)}
+                title="Deactivate Hall"
+                itemName={deactivateTarget?.name || ""}
+                description="This sets the hall to inactive instead of deleting it, preserving physical seats, showtimes, and booking history."
+                confirmLabel="Deactivate Hall"
+                submitting={deactivating}
+                error={deactivateError}
+                onConfirm={handleConfirmDeactivate}
+                onClose={handleCloseDeactivate}
+            />
         </section>
     );
 }
