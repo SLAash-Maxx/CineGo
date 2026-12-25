@@ -1,6 +1,9 @@
 import {
     getAdminBookings,
-    getBookingById
+    getBookingById,
+    confirmAdminBooking,
+    cancelAdminBooking,
+    deleteAdminBooking
 } from "./bookingHistoryService.js";
 
 export async function fetchAdminBookings() {
@@ -15,4 +18,15 @@ export async function fetchAdminBookingById(bookingId) {
     }
 
     return booking;
+}
+export async function confirmBooking(bookingId) {
+    return confirmAdminBooking(bookingId);
+}
+
+export async function cancelBooking(bookingId) {
+    return cancelAdminBooking(bookingId);
+}
+
+export async function deleteBooking(bookingId) {
+    return deleteAdminBooking(bookingId);
 }

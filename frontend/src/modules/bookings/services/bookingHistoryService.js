@@ -1,6 +1,13 @@
+
 import {
     cancelDemoBooking
 } from "../utils/bookingCancellation.js";
+
+import {
+    confirmDemoBooking,
+    softDeleteDemoBooking,
+    canCancelAdminBooking
+} from "../utils/adminBookingValidation.js";
 
 export function createBookingHistoryService({
     enabled = false,
@@ -15,6 +22,18 @@ export function createBookingHistoryService({
                 "Booking history API integration is pending."
             );
         }
+    }
+
+    function findBookingIndex(bookingId) {
+        const index = bookings.findIndex(
+            item => item._id === bookingId
+        );
+
+        if (index === -1) {
+            throw new Error("Booking not found.");
+        }
+
+        return index;
     }
 
     async function getMyBookings() {
@@ -32,26 +51,18 @@ export function createBookingHistoryService({
     async function getBookingById(bookingId) {
         ensureEnabled();
 
-        const booking = bookings.find(
-            item => item._id === bookingId
-        );
+        const index = findBookingIndex(bookingId);
 
-        if (!booking) {
-            throw new Error("Booking not found.");
-        }
-
-        return structuredClone(booking);
+        return structuredClone(bookings[index]);
     }
 
     async function cancelBooking(bookingId) {
         ensureEnabled();
 
-        const index = bookings.findIndex(
-            item => item._id === bookingId
-        );
+        const index = findBookingIndex(bookingId);
 
-        if (index === -1) {
-            throw new Error("Booking not found.");
+        if (bookings[index].deletedAt) {
+            throw new Error("This booking cannot be cancelled.");
         }
 
         const updatedBooking = cancelDemoBooking(
@@ -63,10 +74,66 @@ export function createBookingHistoryService({
         return structuredClone(updatedBooking);
     }
 
+    async function getAdminBookings() {
+        ensureEnabled();
+
+        const records = await getMyBookings();
+
+        return records.filter(
+            booking => !booking.deletedAt
+        );
+    }
+
+    async function confirmAdminBooking(bookingId) {
+        ensureEnabled();
+
+        const index = findBookingIndex(bookingId);
+
+        const updatedBooking = confirmDemoBooking(
+            bookings[index]
+        );
+
+        bookings[index] = updatedBooking;
+
+        return structuredClone(updatedBooking);
+    }
+
+    async function cancelAdminBooking(bookingId) {
+        ensureEnabled();
+
+        const index = findBookingIndex(bookingId);
+
+        if (!canCancelAdminBooking(bookings[index])) {
+            throw new Error(
+                "This booking cannot be cancelled."
+            );
+        }
+
+        return cancelBooking(bookingId);
+    }
+
+    async function deleteAdminBooking(bookingId) {
+        ensureEnabled();
+
+        const index = findBookingIndex(bookingId);
+
+        const updatedBooking = softDeleteDemoBooking(
+            bookings[index]
+        );
+
+        bookings[index] = updatedBooking;
+
+        return structuredClone(updatedBooking);
+    }
+
     return {
         getMyBookings,
         getBookingById,
-        cancelBooking
+        cancelBooking,
+        getAdminBookings,
+        confirmAdminBooking,
+        cancelAdminBooking,
+        deleteAdminBooking
     };
 }
 
@@ -120,9 +187,23 @@ export async function cancelBooking(bookingId) {
 export async function getAdminBookings() {
     const service = await getHistoryService();
 
-    const bookings = await service.getMyBookings();
+    return service.getAdminBookings();
+}
 
-    return bookings.filter(
-        booking => !booking.deletedAt
-    );
+export async function confirmAdminBooking(bookingId) {
+    const service = await getHistoryService();
+
+    return service.confirmAdminBooking(bookingId);
+}
+
+export async function cancelAdminBooking(bookingId) {
+    const service = await getHistoryService();
+
+    return service.cancelAdminBooking(bookingId);
+}
+
+export async function deleteAdminBooking(bookingId) {
+    const service = await getHistoryService();
+
+    return service.deleteAdminBooking(bookingId);
 }
