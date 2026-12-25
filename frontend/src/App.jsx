@@ -9,8 +9,9 @@ import CustomerLayout from "./layouts/CustomerLayout";
 import Placeholder from "./components/Placeholder";
 import RegisterPage from "./modules/users/customer/RegisterPage";
 import LoginPage from "./modules/users/customer/LoginPage";
-import AuthProvider from "./context/AuthProvider";
 import ProfilePage from "./modules/users/customer/ProfilePage";
+import AuthProvider from "./context/AuthProvider";
+import ProtectedRoute from "./components/ProtectedRoute";
 
 function App() {
     return (
@@ -48,26 +49,36 @@ function App() {
                     } />
 
                     <Route path="booking" element={
-                        <Placeholder title="Booking"
-                            description="Booking Management" />
+                        <ProtectedRoute>
+                            <Placeholder title="Booking"
+                                description="Booking Management" />
+                        </ProtectedRoute>
                     } />
 
                     <Route path="my-bookings" element={
-                        <Placeholder title="My Bookings"
-                            description="Booking History" />
+                        <ProtectedRoute>
+                            <Placeholder title="My Bookings"
+                                description="Booking History" />
+                        </ProtectedRoute>
                     } />
 
                     <Route path="login" element={<LoginPage />} />
 
                     <Route path="register" element={<RegisterPage />} />
 
-                    <Route path="profile" element={<ProfilePage />} />
+                    <Route path="profile" element={
+                        <ProtectedRoute><ProfilePage /></ProtectedRoute>
+                    } />
 
                 </Route>
 
                 {/* Admin Routes */}
 
-                <Route path="/admin" element={<AdminLayout />}>
+                <Route path="/admin" element={
+                    <ProtectedRoute role="admin">
+                        <AdminLayout />
+                    </ProtectedRoute>
+                }>
 
                     <Route index element={
                         <Placeholder title="Dashboard"
