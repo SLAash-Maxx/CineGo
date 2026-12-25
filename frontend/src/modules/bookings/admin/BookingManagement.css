@@ -297,3 +297,122 @@
         gap: 6px;
     }
 }
+
+
+.abm-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 0 20px 16px;
+}
+
+.abm-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 200px;
+    padding: 10px 12px;
+    background: #0b0d12;
+    border: 1px solid #292d38;
+    border-radius: 8px;
+    color: #9ca3af;
+}
+
+.abm-search input {
+    width: 100%;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: white;
+}
+
+.abm-search:focus-within {
+    border-color: #e50914;
+}
+
+.abm-filters select {
+    background: #0b0d12;
+    color: white;
+    border: 1px solid #292d38;
+    border-radius: 8px;
+    padding: 10px 12px;
+    cursor: pointer;
+}
+
+.abm-filters select:focus-visible {
+    outline: 2px solid #e50914;
+    outline-offset: 2px;
+}
+
+.abm-result-count {
+    color: #9ca3af;
+    font-size: 13px;
+    margin: 0;
+    padding: 0 20px 16px;
+}
+
+@media (max-width: 768px) {
+    .abm-filters {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .abm-search {
+        min-width: 0;
+    }
+
+    .abm-filters select {
+        width: 100%;
+    }
+}
+
+.abm-action-button {
+    padding: 8px 12px;
+    margin-left: 6px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.abm-action-button.confirm {
+    background: #14532d;
+    color: #86efac;
+}
+
+.abm-action-button.cancel {
+    background: #78350f;
+    color: #fde68a;
+}
+
+.abm-action-button.delete {
+    background: #7f1d1d;
+    color: #fecaca;
+}
+
+.abm-action-button:hover:not(:disabled) {
+    filter: brightness(1.25);
+}
+
+.abm-action-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.abm-action-button:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+}
+
+.abm-action-success {
+    padding: 14px;
+    margin-bottom: 20px;
+    border: 1px solid #166534;
+    background: #052e16;
+    color: #86efac;
+    border-radius: 8px;
+}
