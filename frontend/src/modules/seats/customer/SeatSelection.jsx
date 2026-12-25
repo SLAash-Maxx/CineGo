@@ -6,10 +6,12 @@ import {
 } from "react";
 
 import SeatHoldPanel from "../components/SeatHoldPanel";
+import { buildSeatCheckoutState } from "../utils/seatCheckout.js";
 
 import {
     Link,
     useLocation,
+    useNavigate,
     useParams,
     useSearchParams
 } from "react-router-dom";
@@ -157,6 +159,13 @@ function SeatSelection() {
 }
 
 function SeatSelectionContent({ showtimeId }) {
+    const navigate = useNavigate();
+
+    const [checkoutError, setCheckoutError] = useState("");
+
+    const checkoutEnabled =
+        import.meta.env.VITE_SEAT_CHECKOUT_ENABLED === "true" &&
+        import.meta.env.VITE_BOOKING_MOCK !== "true";
     const [availability, setAvailability] =
         useState(null);
 
@@ -188,6 +197,7 @@ function SeatSelectionContent({ showtimeId }) {
 
     const handleHoldChange = useCallback((nextHold) => {
         setActiveHold(nextHold);
+        setCheckoutError("");
 
         if (nextHold) {
             setSelectedIds(nextHold.seatIds);
@@ -391,6 +401,38 @@ function SeatSelectionContent({ showtimeId }) {
         showtime &&
         !error
     );
+
+    function handleCheckout() {
+        if (
+            !checkoutEnabled ||
+            !activeHold ||
+            !ready ||
+            !hasPrice ||
+            holdBusy
+        ) {
+            return;
+        }
+
+        try {
+            const checkoutState = buildSeatCheckoutState(
+                showtimeId,
+                activeHold
+            );
+
+            setCheckoutError("");
+
+            navigate("/booking", {
+                state: checkoutState
+            });
+        } catch (checkoutFailure) {
+            setCheckoutError(
+                checkoutFailure.message ||
+                "Unable to continue to checkout."
+            );
+
+            refreshAvailability();
+        }
+    }
 
     function handleSeatClick(seat) {
         if (
@@ -787,16 +829,31 @@ function SeatSelectionContent({ showtimeId }) {
                     <button
                         type="button"
                         className="cs-primary"
-                        disabled
+                        onClick={handleCheckout}
+                        disabled={
+                            !checkoutEnabled ||
+                            !activeHold ||
+                            !ready ||
+                            !hasPrice ||
+                            holdBusy
+                        }
                     >
                         Continue to Checkout
                         <ArrowRight size={18} />
                     </button>
 
+                    {checkoutError && (
+                        <p role="alert" className="cs-note">
+                            {checkoutError}
+                        </p>
+                    )}
+
                     <p className="cs-note">
-                        {activeHold
-                            ? "Your seats are temporarily reserved. Checkout integration is pending."
-                            : "Hold your selected seats before continuing."}
+                        {!activeHold
+                            ? "Hold your selected seats before continuing."
+                            : checkoutEnabled
+                                ? "Continue before your reservation expires."
+                                : "Your seats are temporarily reserved. Checkout integration is pending."}
                     </p>
 
                 </aside>
