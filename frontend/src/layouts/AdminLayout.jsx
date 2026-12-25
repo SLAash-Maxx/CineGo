@@ -1,4 +1,7 @@
+
+import { useState, useEffect } from "react";
 import { NavLink, Outlet } from "react-router-dom";
+
 import {
     LayoutDashboard,
     Users,
@@ -6,7 +9,9 @@ import {
     Building2,
     CalendarClock,
     Armchair,
-    Ticket
+    Ticket,
+    Menu,
+    X
 } from "lucide-react";
 
 import "./AdminLayout.css";
@@ -22,10 +27,30 @@ const menuItems = [
 ];
 
 function AdminLayout() {
+
+    const [menuOpen, setMenuOpen] = useState(false);
+
+    useEffect(() => {
+        function handleKeyDown(event) {
+            if (event.key === "Escape") {
+                setMenuOpen(false);
+            }
+        }
+
+        window.addEventListener("keydown", handleKeyDown);
+
+        return () => {
+            window.removeEventListener("keydown", handleKeyDown);
+        };
+    }, []);
+
     return (
         <div className="admin-layout">
 
-            <aside className="admin-sidebar">
+            <aside
+                id="admin-sidebar"
+                className={`admin-sidebar ${menuOpen ? "is-open" : ""}`}
+            >
                 <div className="admin-brand">
                     <h1>CineGo</h1>
                     <span>ADMIN PANEL</span>
@@ -40,6 +65,7 @@ function AdminLayout() {
                                 key={item.path}
                                 to={item.path}
                                 end={item.path === "/admin"}
+                                onClick={() => setMenuOpen(false)}
                                 className={({ isActive }) =>
                                     `admin-link ${isActive ? "active" : ""}`
                                 }
@@ -52,15 +78,45 @@ function AdminLayout() {
                 </nav>
             </aside>
 
+            {menuOpen && (
+                <div
+                    className="admin-mobile-overlay"
+                    onClick={() => setMenuOpen(false)}
+                    aria-hidden="true"
+                />
+            )}
+
             <div className="admin-main">
 
                 <header className="admin-header">
-                    <h2>Admin Panel</h2>
+
+                    <div className="admin-header-title">
+                        <button
+                            type="button"
+                            className="admin-menu-toggle"
+                            onClick={() => setMenuOpen(open => !open)}
+                            aria-label={
+                                menuOpen
+                                    ? "Close navigation"
+                                    : "Open navigation"
+                            }
+                            aria-expanded={menuOpen}
+                            aria-controls="admin-sidebar"
+                        >
+                            {menuOpen
+                                ? <X size={24} />
+                                : <Menu size={24} />
+                            }
+                        </button>
+
+                        <h2>Admin Panel</h2>
+                    </div>
 
                     <div className="admin-profile">
                         <span>Administrator</span>
                         <div className="admin-avatar">A</div>
                     </div>
+
                 </header>
 
                 <main className="admin-content">
