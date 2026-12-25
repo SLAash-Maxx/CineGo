@@ -116,3 +116,13 @@ export async function cancelBooking(bookingId) {
 
     return service.cancelBooking(bookingId);
 }
+
+export async function getAdminBookings() {
+    const service = await getHistoryService();
+
+    const bookings = await service.getMyBookings();
+
+    return bookings.filter(
+        booking => !booking.deletedAt
+    );
+}
