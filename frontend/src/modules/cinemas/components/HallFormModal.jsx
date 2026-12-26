@@ -7,6 +7,7 @@ import {
     extractApiError,
     updateHall
 } from "../services/cinemaService";
+import { validateHallForm } from "../utils/cinemaHelpers";
 import "./HallFormModal.css";
 
 const SCREEN_TYPE_SUGGESTIONS = ["2D", "3D", "IMAX", "Dolby Atmos", "VIP"];
@@ -17,30 +18,6 @@ const buildInitialValues = (initialData, defaultCinemaId) => ({
     screenType: initialData?.screenType || "",
     status: initialData?.status || "active"
 });
-
-const validateForm = (values) => {
-    const errors = {};
-    const name = values.name.trim();
-    const screenType = values.screenType.trim();
-
-    if (!values.cinemaId) {
-        errors.cinemaId = "Please select a parent cinema branch.";
-    }
-
-    if (name.length < 1 || name.length > 80) {
-        errors.name = "Hall name must be between 1 and 80 characters.";
-    }
-
-    if (screenType.length < 2 || screenType.length > 50) {
-        errors.screenType = "Screen type must be between 2 and 50 characters.";
-    }
-
-    if (values.status !== "active" && values.status !== "inactive") {
-        errors.status = "Status must be active or inactive.";
-    }
-
-    return errors;
-};
 
 function HallFormModal({
     open,
@@ -78,7 +55,7 @@ function HallFormModal({
         event.preventDefault();
         setSubmitError("");
 
-        const errors = validateForm(values);
+        const errors = validateHallForm(values);
         if (Object.keys(errors).length > 0) {
             setFieldErrors(errors);
             return;

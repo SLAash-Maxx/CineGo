@@ -7,9 +7,8 @@ import {
     extractApiError,
     updateCinema
 } from "../services/cinemaService";
+import { validateCinemaForm } from "../utils/cinemaHelpers";
 import "./CinemaFormModal.css";
-
-const CONTACT_PATTERN = /^[+]?[\d\s-]{7,20}$/;
 
 const buildInitialValues = (initialData) => ({
     name: initialData?.name || "",
@@ -18,37 +17,6 @@ const buildInitialValues = (initialData) => ({
     contactNumber: initialData?.contactNumber || "",
     status: initialData?.status || "active"
 });
-
-const validateForm = (values) => {
-    const errors = {};
-    const name = values.name.trim();
-    const location = values.location.trim();
-    const address = values.address.trim();
-    const contactNumber = values.contactNumber.trim();
-
-    if (name.length < 2 || name.length > 120) {
-        errors.name = "Cinema name must be between 2 and 120 characters.";
-    }
-
-    if (location.length < 2 || location.length > 100) {
-        errors.location = "Location must be between 2 and 100 characters.";
-    }
-
-    if (address.length < 5 || address.length > 250) {
-        errors.address = "Address must be between 5 and 250 characters.";
-    }
-
-    const digitCount = contactNumber.replace(/\D/g, "").length;
-    if (!CONTACT_PATTERN.test(contactNumber) || digitCount < 7 || digitCount > 15) {
-        errors.contactNumber = "Enter a valid phone number (7-15 digits, e.g. +94 11 555 0101).";
-    }
-
-    if (values.status !== "active" && values.status !== "inactive") {
-        errors.status = "Status must be active or inactive.";
-    }
-
-    return errors;
-};
 
 function CinemaFormModal({ open, mode = "create", initialData = null, onClose, onSaved }) {
     const [values, setValues] = useState(() => buildInitialValues(initialData));
@@ -70,7 +38,7 @@ function CinemaFormModal({ open, mode = "create", initialData = null, onClose, o
         event.preventDefault();
         setSubmitError("");
 
-        const errors = validateForm(values);
+        const errors = validateCinemaForm(values);
         if (Object.keys(errors).length > 0) {
             setFieldErrors(errors);
             return;
