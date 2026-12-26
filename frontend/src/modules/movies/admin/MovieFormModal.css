@@ -23,6 +23,18 @@
     font-weight: 500;
 }
 
+.movie-form-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.movie-form-char-count {
+    font-size: 0.78rem;
+    color: #9ca3af;
+}
+
 .movie-form-textarea,
 .movie-form-select {
     background-color: #0b0d12;
@@ -43,6 +55,21 @@
 .movie-form-select:focus {
     outline: 2px solid #e50914;
     outline-offset: 1px;
+}
+
+.movie-form-genre-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.movie-form-genre-chip {
+    background-color: #0b0d12;
+    border: 1px solid #292d38;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 0.75rem;
+    color: #d1d5db;
 }
 
 .movie-form-hint {
@@ -92,45 +119,6 @@
     color: #9ca3af;
 }
 
-.movie-form-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    margin-top: 6px;
-}
-
-@media (max-width: 640px) {
-    .movie-form-grid {
-        grid-template-columns: 1fr;
-    }
-}
-.movie-form-label-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.movie-form-char-count {
-    font-size: 0.78rem;
-    color: #9ca3af;
-}
-
-.movie-form-genre-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-
-.movie-form-genre-chip {
-    background-color: #0b0d12;
-    border: 1px solid #292d38;
-    border-radius: 999px;
-    padding: 3px 10px;
-    font-size: 0.75rem;
-    color: #d1d5db;
-}
-
 .movie-form-preview-error {
     background-color: rgba(245, 158, 11, 0.12);
     border: 1px solid rgba(245, 158, 11, 0.45);
@@ -162,4 +150,17 @@
 
 .movie-form-trailer-link:hover {
     text-decoration: underline;
+}
+
+.movie-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+@media (max-width: 640px) {
+    .movie-form-grid {
+        grid-template-columns: 1fr;
+    }
 }
