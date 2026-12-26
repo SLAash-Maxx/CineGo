@@ -1,9 +1,4 @@
-import {
-    BrowserRouter,
-    Routes,
-    Route
-} from "react-router-dom";
-
+import {BrowserRouter,Routes,Route} from "react-router-dom";
 import SeatManagement from "./modules/seats/admin/SeatManagement";
 import SeatSelection from "./modules/seats/customer/SeatSelection";
 import AdminLayout from "./layouts/AdminLayout";
@@ -13,11 +8,13 @@ import AdminMoviesPage from "./modules/movies/admin/AdminMoviesPage";
 import CustomerMoviesPage from "./modules/movies/customer/CustomerMoviesPage";
 import MovieDetailsPage from "./modules/movies/customer/MovieDetailsPage";
 import AdminCinemasPage from "./modules/cinemas/admin/AdminCinemasPage";
+import CustomerCinemasPage from "./modules/cinemas/customer/CustomerCinemasPage";
 import ShowtimeManagement from "./modules/showtimes/admin/ShowtimeManagement";
 import ShowtimeBrowser from "./modules/showtimes/customer/ShowtimeBrowser";
 import Checkout from "./modules/bookings/customer/Checkout";
 import BookingConfirmation from "./modules/bookings/customer/BookingConfirmation";
 import MyBookings from "./modules/bookings/customer/MyBookings";
+import BookingManagement from "./modules/bookings/admin/BookingManagement";
 
 function App() {
     return (
@@ -38,12 +35,7 @@ function App() {
                     <Route path="movies" element={<CustomerMoviesPage />} />
                     <Route path="movies/:id" element={<MovieDetailsPage />} />
 
-                    <Route path="cinemas" element={
-                        <Placeholder
-                            title="Cinemas"
-                            description="Cinema Management"
-                        />
-                    } />
+                    <Route path="cinemas" element={<CustomerCinemasPage />} />
 
                     <Route path="showtimes" element={
                         <ShowtimeBrowser />
@@ -123,12 +115,10 @@ function App() {
                         element={<SeatManagement />}
                     />
 
-                    <Route path="bookings" element={
-                        <Placeholder
-                            title="Booking Management"
-                            description="Member 6 Module"
-                        />
-                    } />
+                    <Route
+                        path="bookings"
+                        element={<BookingManagement />}
+                    />
 
                 </Route>
 

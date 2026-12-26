@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
     Building2,
+    DoorOpen,
     Pencil,
     Plus,
     PowerOff,
@@ -12,6 +13,7 @@ import {
 import Button from "../../../components/ui/Button";
 import DataTable from "../../../components/ui/DataTable";
 import Input from "../../../components/ui/Input";
+import AdminHallListPanel from "../components/AdminHallListPanel";
 import CinemaFormModal from "../components/CinemaFormModal";
 import ConfirmDeactivateModal from "../components/ConfirmDeactivateModal";
 import {
@@ -36,6 +38,7 @@ function AdminCinemasPage() {
         status: "all"
     });
     const [reloadTick, setReloadTick] = useState(0);
+    const [selectedCinemaId, setSelectedCinemaId] = useState("");
     const [formState, setFormState] = useState({
         open: false,
         mode: "create",
@@ -149,6 +152,14 @@ function AdminCinemasPage() {
         }
     };
 
+    const handleViewHalls = useCallback((cinema) => {
+        setSelectedCinemaId(cinema._id);
+        const section = document.getElementById("admin-halls-section");
+        if (section) {
+            section.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+    }, []);
+
     const handleReactivateCinema = useCallback(async (cinema) => {
         setReactivatingId(cinema._id);
         setError("");
@@ -254,6 +265,16 @@ function AdminCinemasPage() {
                 render: (row) => (
                     <div className="cg-row-actions">
                         <Button
+                            variant="secondary"
+                            className="cg-row-action-btn"
+                            onClick={() => handleViewHalls(row)}
+                            aria-label={`View halls for ${row.name}`}
+                        >
+                            <DoorOpen size={14} aria-hidden="true" />
+                            <span>Halls</span>
+                        </Button>
+
+                        <Button
                             variant="outline"
                             className="cg-row-action-btn"
                             onClick={() => handleOpenEdit(row)}
@@ -294,6 +315,7 @@ function AdminCinemasPage() {
             }
         ],
         [
+            handleViewHalls,
             handleOpenEdit,
             handleRequestDeactivate,
             handleReactivateCinema,
@@ -434,6 +456,12 @@ function AdminCinemasPage() {
             ) : (
                 <DataTable columns={columns} rows={cinemas} />
             )}
+
+            <AdminHallListPanel
+                cinemas={cinemas}
+                selectedCinemaId={selectedCinemaId}
+                onSelectCinema={setSelectedCinemaId}
+            />
 
             <CinemaFormModal
                 key={`${formState.mode}-${formState.cinema?._id || "new"}-${formState.sessionKey}`}

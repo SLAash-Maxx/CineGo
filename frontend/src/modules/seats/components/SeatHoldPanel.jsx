@@ -19,6 +19,7 @@ import {
     validateHoldResponse
 } from "../utils/seatHoldTimer";
 
+import { getSeatExpiryFeedback } from "../utils/seatExpiryFeedback.js";
 import "./SeatHoldPanel.css";
 
 function SeatHoldPanel({
@@ -92,8 +93,31 @@ function SeatHoldPanel({
             1000
         );
 
+        function handleVisibilityChange() {
+            if (document.visibilityState === "visible") {
+                updateTimer();
+            }
+        }
+
+        document.addEventListener(
+            "visibilitychange",
+            handleVisibilityChange
+        );
+
+        window.addEventListener("focus", updateTimer);
+
         return () => {
             clearInterval(interval);
+
+            document.removeEventListener(
+                "visibilitychange",
+                handleVisibilityChange
+            );
+
+            window.removeEventListener(
+                "focus",
+                updateTimer
+            );
         };
     }, [hold, onHoldChange, onRefresh]);
 
@@ -277,6 +301,8 @@ function SeatHoldPanel({
         }
     }
 
+    const feedback = getSeatExpiryFeedback(remaining);
+
     return (
         <section
             className="seat-hold-panel"
@@ -324,6 +350,25 @@ function SeatHoldPanel({
                         </div>
 
                     </div>
+
+                    {feedback.message && (
+                        <p
+                            role={
+                                feedback.level === "urgent"
+                                    ? "alert"
+                                    : "status"
+                            }
+                            className="seat-hold-message"
+                            style={{
+                                color: feedback.level === "urgent"
+                                    ? "#fca5a5"
+                                    : "#fbbf24",
+                                fontWeight: 600
+                            }}
+                        >
+                            {feedback.message}
+                        </p>
+                    )}
 
                     <button
                         type="button"
