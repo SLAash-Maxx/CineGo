@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import Button from "../../../components/ui/Button";
 import Input from "../../../components/ui/Input";
 import { getMovies } from "../services/movieService";
@@ -15,6 +15,17 @@ const STATUS_LABELS = {
     now_showing: "Now Showing",
     coming_soon: "Coming Soon"
 };
+
+const SORT_OPTIONS = [
+    { value: "release_desc", label: "Newest Releases" },
+    { value: "title_asc", label: "Title (A-Z)" },
+    { value: "title_desc", label: "Title (Z-A)" },
+    { value: "duration_asc", label: "Shortest Duration" },
+    { value: "duration_desc", label: "Longest Duration" }
+];
+
+const VALID_STATUSES = new Set(STATUS_TABS.map((tab) => tab.value));
+const VALID_SORTS = new Set(SORT_OPTIONS.map((option) => option.value));
 
 const formatReleaseDate = (value) => {
     if (!value) {
@@ -41,6 +52,14 @@ const getTitleInitials = (title = "") => {
             .map((word) => word[0]?.toUpperCase() || "")
             .join("") || "CG"
     );
+};
+
+const toTimestamp = (value) => {
+    if (!value) {
+        return 0;
+    }
+    const time = new Date(value).getTime();
+    return Number.isNaN(time) ? 0 : time;
 };
 
 function MoviePosterCard({ movie }) {
@@ -129,14 +148,47 @@ function MoviePosterCard({ movie }) {
 }
 
 function CustomerMoviesPage() {
+    const [searchParams, setSearchParams] = useSearchParams();
+
+    const initialStatus = VALID_STATUSES.has(searchParams.get("status") || "")
+        ? searchParams.get("status") || ""
+        : "";
+    const initialSort = VALID_SORTS.has(searchParams.get("sort") || "")
+        ? searchParams.get("sort")
+        : "release_desc";
+    const initialSearch = searchParams.get("search") || "";
+
     const [movies, setMovies] = useState([]);
     const [knownGenres, setKnownGenres] = useState([]);
-    const [statusFilter, setStatusFilter] = useState("");
-    const [genreFilter, setGenreFilter] = useState("");
-    const [searchInput, setSearchInput] = useState("");
-    const [appliedSearch, setAppliedSearch] = useState("");
+    const [knownLanguages, setKnownLanguages] = useState([]);
+    const [statusFilter, setStatusFilter] = useState(initialStatus);
+    const [genreFilter, setGenreFilter] = useState(searchParams.get("genre") || "");
+    const [languageFilter, setLanguageFilter] = useState(searchParams.get("language") || "");
+    const [searchInput, setSearchInput] = useState(initialSearch);
+    const [appliedSearch, setAppliedSearch] = useState(initialSearch);
+    const [sortBy, setSortBy] = useState(initialSort);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+
+    useEffect(() => {
+        const nextParams = new URLSearchParams();
+        if (statusFilter) {
+            nextParams.set("status", statusFilter);
+        }
+        if (genreFilter) {
+            nextParams.set("genre", genreFilter);
+        }
+        if (languageFilter) {
+            nextParams.set("language", languageFilter);
+        }
+        if (appliedSearch) {
+            nextParams.set("search", appliedSearch);
+        }
+        if (sortBy && sortBy !== "release_desc") {
+            nextParams.set("sort", sortBy);
+        }
+        setSearchParams(nextParams, { replace: true });
+    }, [statusFilter, genreFilter, languageFilter, appliedSearch, sortBy, setSearchParams]);
 
     const loadMovies = useCallback(async () => {
         setLoading(true);
@@ -162,6 +214,16 @@ function CustomerMoviesPage() {
                 });
                 return Array.from(merged).sort((a, b) => a.localeCompare(b));
             });
+
+            setKnownLanguages((prev) => {
+                const merged = new Set(prev);
+                list.forEach((movie) => {
+                    if (movie.language) {
+                        merged.add(movie.language.trim());
+                    }
+                });
+                return Array.from(merged).sort((a, b) => a.localeCompare(b));
+            });
         } catch (err) {
             const message =
                 err?.response?.data?.message ||
@@ -176,6 +238,34 @@ function CustomerMoviesPage() {
         loadMovies();
     }, [loadMovies]);
 
+    const displayedMovies = useMemo(() => {
+        const filtered = languageFilter
+            ? movies.filter(
+                  (movie) =>
+                      (movie.language || "").trim().toLowerCase() ===
+                      languageFilter.toLowerCase()
+              )
+            : movies;
+
+        const sorted = [...filtered];
+        sorted.sort((a, b) => {
+            switch (sortBy) {
+                case "title_asc":
+                    return (a.title || "").localeCompare(b.title || "");
+                case "title_desc":
+                    return (b.title || "").localeCompare(a.title || "");
+                case "duration_asc":
+                    return (Number(a.duration) || 0) - (Number(b.duration) || 0);
+                case "duration_desc":
+                    return (Number(b.duration) || 0) - (Number(a.duration) || 0);
+                case "release_desc":
+                default:
+                    return toTimestamp(b.releaseDate) - toTimestamp(a.releaseDate);
+            }
+        });
+        return sorted;
+    }, [movies, languageFilter, sortBy]);
+
     const handleSearchSubmit = (event) => {
         event.preventDefault();
         setAppliedSearch(searchInput.trim());
@@ -184,11 +274,47 @@ function CustomerMoviesPage() {
     const handleResetFilters = () => {
         setStatusFilter("");
         setGenreFilter("");
+        setLanguageFilter("");
         setSearchInput("");
         setAppliedSearch("");
+        setSortBy("release_desc");
     };
 
-    const hasActiveFilters = Boolean(statusFilter || genreFilter || appliedSearch);
+    const activeFilterChips = [];
+    if (statusFilter) {
+        activeFilterChips.push({
+            key: "status",
+            label: `Status: ${STATUS_LABELS[statusFilter] || statusFilter}`,
+            onRemove: () => setStatusFilter("")
+        });
+    }
+    if (genreFilter) {
+        activeFilterChips.push({
+            key: "genre",
+            label: `Genre: ${genreFilter}`,
+            onRemove: () => setGenreFilter("")
+        });
+    }
+    if (languageFilter) {
+        activeFilterChips.push({
+            key: "language",
+            label: `Language: ${languageFilter}`,
+            onRemove: () => setLanguageFilter("")
+        });
+    }
+    if (appliedSearch) {
+        activeFilterChips.push({
+            key: "search",
+            label: `Search: "${appliedSearch}"`,
+            onRemove: () => {
+                setSearchInput("");
+                setAppliedSearch("");
+            }
+        });
+    }
+
+    const hasActiveFilters =
+        activeFilterChips.length > 0 || sortBy !== "release_desc";
 
     return (
         <section className="customer-movies-page" aria-labelledby="customer-movies-heading">
@@ -202,7 +328,11 @@ function CustomerMoviesPage() {
                     </p>
                 </div>
 
-                <div className="customer-movies-tabs" role="group" aria-label="Filter movies by status">
+                <div
+                    className="customer-movies-tabs"
+                    role="group"
+                    aria-label="Filter movies by status"
+                >
                     {STATUS_TABS.map((tab) => (
                         <button
                             key={tab.value || "all"}
@@ -245,6 +375,23 @@ function CustomerMoviesPage() {
                     </select>
                 </div>
 
+                <div className="customer-movies-select-group">
+                    <label htmlFor="customer-movie-language-filter">Language</label>
+                    <select
+                        id="customer-movie-language-filter"
+                        className="customer-movies-select"
+                        value={languageFilter}
+                        onChange={(event) => setLanguageFilter(event.target.value)}
+                    >
+                        <option value="">All Languages</option>
+                        {knownLanguages.map((language) => (
+                            <option key={language} value={language}>
+                                {language}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+
                 <div className="customer-movies-filter-actions">
                     <Button type="submit" variant="primary">
                         Search
@@ -256,6 +403,25 @@ function CustomerMoviesPage() {
                     )}
                 </div>
             </form>
+
+            {activeFilterChips.length > 0 && (
+                <div className="customer-movies-active-filters" aria-label="Active filters">
+                    {activeFilterChips.map((chip) => (
+                        <button
+                            key={chip.key}
+                            type="button"
+                            className="customer-movies-filter-chip"
+                            onClick={chip.onRemove}
+                            aria-label={`Remove ${chip.label}`}
+                        >
+                            <span>{chip.label}</span>
+                            <span className="customer-movies-chip-close" aria-hidden="true">
+                                ×
+                            </span>
+                        </button>
+                    ))}
+                </div>
+            )}
 
             {loading && (
                 <div className="customer-movies-state" role="status" aria-live="polite">
@@ -272,7 +438,7 @@ function CustomerMoviesPage() {
                 </div>
             )}
 
-            {!loading && !error && movies.length === 0 && (
+            {!loading && !error && displayedMovies.length === 0 && (
                 <div className="customer-movies-state">
                     <span>No movies match your current filters.</span>
                     {hasActiveFilters && (
@@ -283,14 +449,33 @@ function CustomerMoviesPage() {
                 </div>
             )}
 
-            {!loading && !error && movies.length > 0 && (
+            {!loading && !error && displayedMovies.length > 0 && (
                 <>
-                    <div className="customer-movies-count">
-                        Showing {movies.length} {movies.length === 1 ? "movie" : "movies"}
+                    <div className="customer-movies-toolbar">
+                        <div className="customer-movies-count">
+                            Showing {displayedMovies.length}{" "}
+                            {displayedMovies.length === 1 ? "movie" : "movies"}
+                        </div>
+
+                        <div className="customer-movies-sort">
+                            <label htmlFor="customer-movie-sort">Sort by</label>
+                            <select
+                                id="customer-movie-sort"
+                                className="customer-movies-select customer-movies-sort-select"
+                                value={sortBy}
+                                onChange={(event) => setSortBy(event.target.value)}
+                            >
+                                {SORT_OPTIONS.map((option) => (
+                                    <option key={option.value} value={option.value}>
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
                     </div>
 
                     <div className="customer-movies-grid">
-                        {movies.map((movie) => (
+                        {displayedMovies.map((movie) => (
                             <MoviePosterCard key={movie._id} movie={movie} />
                         ))}
                     </div>
