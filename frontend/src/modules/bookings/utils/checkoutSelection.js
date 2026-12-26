@@ -18,7 +18,7 @@ export function validateCheckoutSelection(selection) {
         throw new Error("Please select at least one seat.");
     }
 
-    if (!seatIds.every(isValidObjectId)) {
+    if (!Array.from(seatIds).every(isValidObjectId)) {
         throw new Error("Invalid seat ID.");
     }
 

@@ -1,4 +1,3 @@
-
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -147,4 +146,14 @@ test("does not modify original selection", () => {
     validateCheckoutSelection(selection);
 
     assert.deepEqual(selection, original);
+});
+
+test("rejects sparse seat ID arrays", () => {
+    assert.throws(
+        () => validateCheckoutSelection({
+            showtimeId: "675000000000000000000001",
+            seatIds: new Array(2)
+        }),
+        /Invalid seat ID/
+    );
 });
