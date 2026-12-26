@@ -60,6 +60,19 @@ const isValidHttpUrl = (value) => {
     }
 };
 
+const isYouTubeUrl = (value) => {
+    if (!value || !isValidHttpUrl(value)) {
+        return false;
+    }
+    try {
+        const parsed = new URL(value);
+        const host = parsed.hostname.replace(/^www\./, "");
+        return host === "youtu.be" || host === "youtube.com" || host === "m.youtube.com";
+    } catch {
+        return false;
+    }
+};
+
 const parseGenres = (genreText) => {
     return Array.from(
         new Set(
@@ -205,11 +218,14 @@ function MovieFormModal({
         }
     };
 
+    const parsedGenres = parseGenres(values.genreText);
     const trimmedPosterUrl = values.posterUrl.trim();
-    const showPosterPreview =
-        Boolean(trimmedPosterUrl) &&
-        isValidHttpUrl(trimmedPosterUrl) &&
-        !posterPreviewFailed;
+    const hasValidPosterUrl = Boolean(trimmedPosterUrl) && isValidHttpUrl(trimmedPosterUrl);
+    const showPosterPreview = hasValidPosterUrl && !posterPreviewFailed;
+
+    const trimmedTrailerUrl = values.trailerUrl.trim();
+    const hasValidTrailerUrl = Boolean(trimmedTrailerUrl) && isValidHttpUrl(trimmedTrailerUrl);
+    const hasYouTubeTrailer = hasValidTrailerUrl && isYouTubeUrl(trimmedTrailerUrl);
 
     return (
         <Modal open={open} title={modalTitle} onClose={submitting ? () => {} : onClose}>
@@ -239,7 +255,12 @@ function MovieFormModal({
                 />
 
                 <div className="movie-form-field">
-                    <label htmlFor="movie-description">Description</label>
+                    <div className="movie-form-label-row">
+                        <label htmlFor="movie-description">Description</label>
+                        <span className="movie-form-char-count">
+                            {values.description.length} / 2000
+                        </span>
+                    </div>
                     <textarea
                         id="movie-description"
                         className="movie-form-textarea"
@@ -276,6 +297,16 @@ function MovieFormModal({
                         required
                     />
                 </div>
+
+                {parsedGenres.length > 0 && (
+                    <div className="movie-form-genre-chips" aria-label="Parsed genre tags">
+                        {parsedGenres.map((genre) => (
+                            <span key={genre} className="movie-form-genre-chip">
+                                {genre}
+                            </span>
+                        ))}
+                    </div>
+                )}
 
                 <div className="movie-form-grid">
                     <Input
@@ -345,6 +376,30 @@ function MovieFormModal({
                         <span className="movie-form-preview-text">
                             Poster preview loaded successfully.
                         </span>
+                    </div>
+                )}
+
+                {hasValidPosterUrl && posterPreviewFailed && (
+                    <div className="movie-form-preview-error" role="status">
+                        Could not load an image from this Poster URL. Please double-check the link.
+                    </div>
+                )}
+
+                {hasValidTrailerUrl && (
+                    <div className="movie-form-trailer-check">
+                        <span>
+                            {hasYouTubeTrailer
+                                ? "YouTube trailer detected (will embed on Movie Details page)."
+                                : "External trailer URL detected."}
+                        </span>
+                        <a
+                            href={trimmedTrailerUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="movie-form-trailer-link"
+                        >
+                            Test Link
+                        </a>
                     </div>
                 )}
 
