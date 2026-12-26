@@ -1,4 +1,5 @@
 import { validateCheckoutData } from "../utils/checkoutValidation";
+import { fetchCheckoutSeats } from "./checkoutSeatService.js";
 
 export async function getCheckoutData(selection) {
     if (
@@ -10,6 +11,11 @@ export async function getCheckoutData(selection) {
         );
         return validateCheckoutData(mockBookingData);
     }
+
+    const validatedSelection =
+        validateCheckoutSelection(selection);
+
+    await fetchCheckoutSeats(validatedSelection);
 
     if (!selection?.showtimeId || !selection?.seatIds?.length) {
         throw new Error("Please select a showtime and seats.");
