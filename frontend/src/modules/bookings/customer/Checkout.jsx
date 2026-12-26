@@ -23,11 +23,16 @@ function Checkout() {
 
     useEffect(() => {
         let active = true;
+        const controller = new AbortController();
 
         setLoading(true);
+        setBooking(null);
+        setShowPayment(false);
+        setPaymentError("");
+        setPaymentResult(null);
         setError("");
 
-        getCheckoutData(location.state)
+        getCheckoutData(location.state, {signal: controller.signal})
             .then((data) => {
                 if (active) setBooking(data);
             })
@@ -40,6 +45,7 @@ function Checkout() {
 
         return () => {
             active = false;
+            controller.abort();
         };
     }, [location.state]);
 
@@ -92,6 +98,8 @@ function Checkout() {
     }
 
     const paymentEnabled =
+        booking?.simulated === true &&
+        location.state == null &&
         import.meta.env.DEV &&
         import.meta.env.VITE_BOOKING_MOCK === "true";
 
@@ -179,6 +187,28 @@ function Checkout() {
                 </span>
                 <span>4. Confirmation</span>
             </div>
+
+            {!booking.simulated && (
+                <div className="bk-preview-notice" role="status">
+                    <strong>Booking Preview</strong>
+                    <p>
+                        Your selected seats and showtime details
+                        are displayed for review only.
+                        Payment and booking confirmation are
+                        currently unavailable.
+                    </p>
+                </div>
+            )}
+
+            {booking.simulated && (
+                <div className="bk-preview-notice" role="status">
+                    <strong>Demo Mode</strong>
+                    <p>
+                        This is a simulated booking.
+                        No real payment will be processed.
+                    </p>
+                </div>
+            )}
 
             {paymentError && (
                 <p role="alert" className="bk-payment-error">
