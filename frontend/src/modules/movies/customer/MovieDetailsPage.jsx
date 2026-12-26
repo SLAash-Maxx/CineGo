@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Button from "../../../components/ui/Button";
-import { getMovieById } from "../services/movieService";
+import { getMovieById, getMovies } from "../services/movieService";
 import "./MovieDetailsPage.css";
 
 const STATUS_LABELS = {
@@ -81,9 +81,69 @@ const getTitleInitials = (title = "") => {
     );
 };
 
+const pickRelatedMovies = (currentMovie, allMovies, limit = 4) => {
+    if (!currentMovie || !Array.isArray(allMovies)) {
+        return [];
+    }
+
+    const currentGenres = new Set(
+        (Array.isArray(currentMovie.genre) ? currentMovie.genre : []).map((g) =>
+            g.toLowerCase()
+        )
+    );
+
+    return allMovies
+        .filter((item) => item._id !== currentMovie._id && item.status !== "inactive")
+        .map((item) => {
+            const itemGenres = Array.isArray(item.genre) ? item.genre : [];
+            const genreOverlap = itemGenres.reduce(
+                (count, g) => count + (currentGenres.has(g.toLowerCase()) ? 1 : 0),
+                0
+            );
+            const statusBonus = item.status === currentMovie.status ? 1 : 0;
+            return { item, score: genreOverlap * 2 + statusBonus };
+        })
+        .sort((a, b) => b.score - a.score)
+        .slice(0, limit)
+        .map((entry) => entry.item);
+};
+
+function RelatedMovieCard({ movie }) {
+    const [posterFailed, setPosterFailed] = useState(false);
+
+    return (
+        <Link to={`/movies/${movie._id}`} className="related-movie-card">
+            <div className="related-movie-poster-wrap">
+                {movie.posterUrl && !posterFailed ? (
+                    <img
+                        src={movie.posterUrl}
+                        alt={movie.title}
+                        className="related-movie-poster"
+                        loading="lazy"
+                        onError={() => setPosterFailed(true)}
+                    />
+                ) : (
+                    <div className="related-movie-poster-fallback">
+                        <span>{getTitleInitials(movie.title)}</span>
+                    </div>
+                )}
+            </div>
+            <div className="related-movie-body">
+                <h3 className="related-movie-title">{movie.title}</h3>
+                <div className="related-movie-meta">
+                    <span>{movie.language}</span>
+                    <span>•</span>
+                    <span>{movie.duration} min</span>
+                </div>
+            </div>
+        </Link>
+    );
+}
+
 function MovieDetailsPage() {
     const { id } = useParams();
     const [movie, setMovie] = useState(null);
+    const [relatedMovies, setRelatedMovies] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [posterFailed, setPosterFailed] = useState(false);
@@ -124,8 +184,37 @@ function MovieDetailsPage() {
     }, [id]);
 
     useEffect(() => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
         loadMovie();
     }, [loadMovie]);
+
+    useEffect(() => {
+        if (!movie) {
+            setRelatedMovies([]);
+            return;
+        }
+
+        let cancelled = false;
+
+        const loadRelated = async () => {
+            try {
+                const list = await getMovies({ status: "", genre: "", search: "" });
+                if (!cancelled) {
+                    setRelatedMovies(pickRelatedMovies(movie, list, 4));
+                }
+            } catch {
+                if (!cancelled) {
+                    setRelatedMovies([]);
+                }
+            }
+        };
+
+        loadRelated();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [movie]);
 
     const hasTrailerLink = isSafeExternalUrl(movie?.trailerUrl);
     const youtubeEmbedUrl = getYouTubeEmbedUrl(movie?.trailerUrl);
@@ -272,6 +361,24 @@ function MovieDetailsPage() {
                                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                                     allowFullScreen
                                 />
+                            </div>
+                        </div>
+                    )}
+
+                    {relatedMovies.length > 0 && (
+                        <div className="movie-details-related-section">
+                            <div className="movie-details-related-header">
+                                <h2 className="movie-details-section-heading">
+                                    More Movies You Might Like
+                                </h2>
+                                <Link to="/movies" className="movie-details-related-all">
+                                    View All →
+                                </Link>
+                            </div>
+                            <div className="movie-details-related-grid">
+                                {relatedMovies.map((item) => (
+                                    <RelatedMovieCard key={item._id} movie={item} />
+                                ))}
                             </div>
                         </div>
                     )}
