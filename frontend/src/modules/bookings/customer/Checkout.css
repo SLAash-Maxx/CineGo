@@ -347,3 +347,25 @@
     margin: 0;
     font-size: 14px;
 }
+
+.bk-preview-notice {
+    padding: 16px 20px;
+    margin-bottom: 24px;
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    border-radius: 12px;
+    background: rgba(245, 158, 11, 0.08);
+}
+
+.bk-preview-notice strong {
+    display: block;
+    color: #fbbf24;
+    font-size: 15px;
+    margin-bottom: 6px;
+}
+
+.bk-preview-notice p {
+    margin: 0;
+    color: #d1d5db;
+    font-size: 14px;
+    line-height: 1.6;
+}
