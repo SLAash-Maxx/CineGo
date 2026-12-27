@@ -2,152 +2,15 @@ import { useEffect, useState } from "react";
 import Modal from "../../../components/ui/Modal";
 import Input from "../../../components/ui/Input";
 import Button from "../../../components/ui/Button";
+import {
+    INITIAL_MOVIE_FORM_VALUES,
+    isValidHttpUrl,
+    isYouTubeUrl,
+    mapMovieToFormValues,
+    parseGenres,
+    validateMovieForm
+} from "../utils/movieUtils";
 import "./MovieFormModal.css";
-
-const INITIAL_VALUES = {
-    title: "",
-    description: "",
-    genreText: "",
-    duration: "",
-    language: "",
-    releaseDate: "",
-    posterUrl: "",
-    trailerUrl: "",
-    status: "coming_soon"
-};
-
-const toDateInputValue = (value) => {
-    if (!value) {
-        return "";
-    }
-    const parsed = new Date(value);
-    if (Number.isNaN(parsed.getTime())) {
-        return "";
-    }
-    return parsed.toISOString().slice(0, 10);
-};
-
-const mapMovieToFormValues = (movie) => {
-    if (!movie) {
-        return INITIAL_VALUES;
-    }
-
-    return {
-        title: movie.title || "",
-        description: movie.description || "",
-        genreText: Array.isArray(movie.genre) ? movie.genre.join(", ") : "",
-        duration:
-            movie.duration !== undefined && movie.duration !== null
-                ? String(movie.duration)
-                : "",
-        language: movie.language || "",
-        releaseDate: toDateInputValue(movie.releaseDate),
-        posterUrl: movie.posterUrl || "",
-        trailerUrl: movie.trailerUrl || "",
-        status: movie.status || "coming_soon"
-    };
-};
-
-const isValidHttpUrl = (value) => {
-    if (!value) {
-        return true;
-    }
-    try {
-        const parsed = new URL(value);
-        return parsed.protocol === "http:" || parsed.protocol === "https:";
-    } catch {
-        return false;
-    }
-};
-
-const isYouTubeUrl = (value) => {
-    if (!value || !isValidHttpUrl(value)) {
-        return false;
-    }
-    try {
-        const parsed = new URL(value);
-        const host = parsed.hostname.replace(/^www\./, "");
-        return host === "youtu.be" || host === "youtube.com" || host === "m.youtube.com";
-    } catch {
-        return false;
-    }
-};
-
-const parseGenres = (genreText) => {
-    return Array.from(
-        new Set(
-            genreText
-                .split(",")
-                .map((item) => item.trim())
-                .filter(Boolean)
-        )
-    );
-};
-
-const validateForm = (values) => {
-    const fieldErrors = {};
-
-    const title = values.title.trim();
-    if (!title) {
-        fieldErrors.title = "Movie title is required";
-    } else if (title.length > 200) {
-        fieldErrors.title = "Movie title cannot exceed 200 characters";
-    }
-
-    const description = values.description.trim();
-    if (!description) {
-        fieldErrors.description = "Movie description is required";
-    } else if (description.length > 2000) {
-        fieldErrors.description = "Movie description cannot exceed 2000 characters";
-    }
-
-    const genres = parseGenres(values.genreText);
-    if (genres.length === 0) {
-        fieldErrors.genreText = "Enter at least one genre (e.g., Action, Drama)";
-    }
-
-    const parsedDuration = Number(values.duration);
-    if (!values.duration.toString().trim()) {
-        fieldErrors.duration = "Duration is required";
-    } else if (!Number.isInteger(parsedDuration) || parsedDuration < 1 || parsedDuration > 600) {
-        fieldErrors.duration = "Duration must be a whole number between 1 and 600 minutes";
-    }
-
-    const language = values.language.trim();
-    if (!language) {
-        fieldErrors.language = "Language is required";
-    } else if (language.length > 100) {
-        fieldErrors.language = "Language cannot exceed 100 characters";
-    }
-
-    if (!values.releaseDate) {
-        fieldErrors.releaseDate = "Release date is required";
-    }
-
-    const posterUrl = values.posterUrl.trim();
-    if (posterUrl && !isValidHttpUrl(posterUrl)) {
-        fieldErrors.posterUrl = "Poster URL must start with http:// or https://";
-    }
-
-    const trailerUrl = values.trailerUrl.trim();
-    if (trailerUrl && !isValidHttpUrl(trailerUrl)) {
-        fieldErrors.trailerUrl = "Trailer URL must start with http:// or https://";
-    }
-
-    const payload = {
-        title,
-        description,
-        genre: genres,
-        duration: parsedDuration,
-        language,
-        releaseDate: values.releaseDate,
-        posterUrl,
-        trailerUrl,
-        status: values.status
-    };
-
-    return { fieldErrors, payload };
-};
 
 function MovieFormModal({
     open,
@@ -157,7 +20,7 @@ function MovieFormModal({
     modalTitle = "Add New Movie",
     submitLabel = "Create Movie"
 }) {
-    const [values, setValues] = useState(INITIAL_VALUES);
+    const [values, setValues] = useState(INITIAL_MOVIE_FORM_VALUES);
     const [fieldErrors, setFieldErrors] = useState({});
     const [serverError, setServerError] = useState("");
     const [serverErrorList, setServerErrorList] = useState([]);
@@ -196,7 +59,7 @@ function MovieFormModal({
         setServerError("");
         setServerErrorList([]);
 
-        const { fieldErrors: validationErrors, payload } = validateForm(values);
+        const { fieldErrors: validationErrors, payload } = validateMovieForm(values);
         if (Object.keys(validationErrors).length > 0) {
             setFieldErrors(validationErrors);
             return;
@@ -220,12 +83,12 @@ function MovieFormModal({
 
     const parsedGenres = parseGenres(values.genreText);
     const trimmedPosterUrl = values.posterUrl.trim();
-    const hasValidPosterUrl = Boolean(trimmedPosterUrl) && isValidHttpUrl(trimmedPosterUrl);
+    const hasValidPosterUrl = isValidHttpUrl(trimmedPosterUrl);
     const showPosterPreview = hasValidPosterUrl && !posterPreviewFailed;
 
     const trimmedTrailerUrl = values.trailerUrl.trim();
-    const hasValidTrailerUrl = Boolean(trimmedTrailerUrl) && isValidHttpUrl(trimmedTrailerUrl);
-    const hasYouTubeTrailer = hasValidTrailerUrl && isYouTubeUrl(trimmedTrailerUrl);
+    const hasValidTrailerUrl = isValidHttpUrl(trimmedTrailerUrl);
+    const hasYouTubeTrailer = isYouTubeUrl(trimmedTrailerUrl);
 
     return (
         <Modal open={open} title={modalTitle} onClose={submitting ? () => {} : onClose}>

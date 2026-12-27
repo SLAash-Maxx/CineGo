@@ -2,111 +2,15 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Button from "../../../components/ui/Button";
 import { getMovieById, getMovies } from "../services/movieService";
+import {
+    formatReleaseDate,
+    getTitleInitials,
+    getYouTubeEmbedUrl,
+    isValidHttpUrl,
+    MOVIE_STATUS_LABELS,
+    pickRelatedMovies
+} from "../utils/movieUtils";
 import "./MovieDetailsPage.css";
-
-const STATUS_LABELS = {
-    now_showing: "Now Showing",
-    coming_soon: "Coming Soon",
-    inactive: "Inactive"
-};
-
-const formatReleaseDate = (value) => {
-    if (!value) {
-        return "-";
-    }
-    const parsed = new Date(value);
-    if (Number.isNaN(parsed.getTime())) {
-        return "-";
-    }
-    return new Intl.DateTimeFormat("en-LK", {
-        timeZone: "Asia/Colombo",
-        year: "numeric",
-        month: "long",
-        day: "numeric"
-    }).format(parsed);
-};
-
-const isSafeExternalUrl = (value) => {
-    if (!value) {
-        return false;
-    }
-    try {
-        const parsed = new URL(value);
-        return parsed.protocol === "http:" || parsed.protocol === "https:";
-    } catch {
-        return false;
-    }
-};
-
-const getYouTubeEmbedUrl = (value) => {
-    if (!isSafeExternalUrl(value)) {
-        return null;
-    }
-
-    try {
-        const parsed = new URL(value);
-        const host = parsed.hostname.replace(/^www\./, "");
-        let videoId = "";
-
-        if (host === "youtu.be") {
-            videoId = parsed.pathname.slice(1).split("/")[0];
-        } else if (host === "youtube.com" || host === "m.youtube.com") {
-            if (parsed.pathname === "/watch") {
-                videoId = parsed.searchParams.get("v") || "";
-            } else if (parsed.pathname.startsWith("/embed/")) {
-                videoId = parsed.pathname.split("/embed/")[1]?.split("/")[0] || "";
-            } else if (parsed.pathname.startsWith("/shorts/")) {
-                videoId = parsed.pathname.split("/shorts/")[1]?.split("/")[0] || "";
-            }
-        }
-
-        if (/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
-            return `https://www.youtube.com/embed/${videoId}`;
-        }
-
-        return null;
-    } catch {
-        return null;
-    }
-};
-
-const getTitleInitials = (title = "") => {
-    return (
-        title
-            .trim()
-            .split(/\s+/)
-            .slice(0, 2)
-            .map((word) => word[0]?.toUpperCase() || "")
-            .join("") || "CG"
-    );
-};
-
-const pickRelatedMovies = (currentMovie, allMovies, limit = 4) => {
-    if (!currentMovie || !Array.isArray(allMovies)) {
-        return [];
-    }
-
-    const currentGenres = new Set(
-        (Array.isArray(currentMovie.genre) ? currentMovie.genre : []).map((g) =>
-            g.toLowerCase()
-        )
-    );
-
-    return allMovies
-        .filter((item) => item._id !== currentMovie._id && item.status !== "inactive")
-        .map((item) => {
-            const itemGenres = Array.isArray(item.genre) ? item.genre : [];
-            const genreOverlap = itemGenres.reduce(
-                (count, g) => count + (currentGenres.has(g.toLowerCase()) ? 1 : 0),
-                0
-            );
-            const statusBonus = item.status === currentMovie.status ? 1 : 0;
-            return { item, score: genreOverlap * 2 + statusBonus };
-        })
-        .sort((a, b) => b.score - a.score)
-        .slice(0, limit)
-        .map((entry) => entry.item);
-};
 
 function RelatedMovieCard({ movie }) {
     const [posterFailed, setPosterFailed] = useState(false);
@@ -216,7 +120,7 @@ function MovieDetailsPage() {
         };
     }, [movie]);
 
-    const hasTrailerLink = isSafeExternalUrl(movie?.trailerUrl);
+    const hasTrailerLink = isValidHttpUrl(movie?.trailerUrl);
     const youtubeEmbedUrl = getYouTubeEmbedUrl(movie?.trailerUrl);
     const isInactive = movie?.status === "inactive";
 
@@ -277,7 +181,7 @@ function MovieDetailsPage() {
                                 <span
                                     className={`movie-details-status movie-details-status-${movie.status}`}
                                 >
-                                    {STATUS_LABELS[movie.status] || movie.status}
+                                    {MOVIE_STATUS_LABELS[movie.status] || movie.status}
                                 </span>
                             </div>
 
@@ -301,7 +205,10 @@ function MovieDetailsPage() {
                                 <div className="movie-details-meta-item">
                                     <span className="movie-details-meta-label">Release Date</span>
                                     <span className="movie-details-meta-value">
-                                        {formatReleaseDate(movie.releaseDate)}
+                                        {formatReleaseDate(movie.releaseDate, {
+                                            month: "long",
+                                            fallback: "-"
+                                        })}
                                     </span>
                                 </div>
                             </div>
