@@ -247,6 +247,77 @@ describeDB("Seat Release Integration Tests", function () {
         );
     });
 
+    it("should protect multiple seats held by another user", async function () {
+
+        await holdSeats(
+            String(anotherUserId),
+            requestData([seatA, seatB])
+        );
+
+        const before = await SeatReservation.find({
+            showtimeId
+        }).lean();
+
+        assert.equal(before.length, 2);
+
+        const result = await releaseSeats(
+            String(userId),
+            requestData([seatA, seatB])
+        );
+
+        assert.equal(result.success, true);
+        assert.equal(result.data.requestedSeats, 2);
+        assert.equal(result.data.releasedSeats, 0);
+        assert.equal(result.data.notReleasedSeats, 2);
+
+        const after = await SeatReservation.find({
+            showtimeId
+        }).lean();
+
+        assert.equal(after.length, 2);
+
+        for (const original of before) {
+
+            const current = after.find(
+                (item) =>
+                    String(item._id) === String(original._id)
+            );
+
+            assert.ok(current);
+
+            assert.equal(
+                String(current.userId),
+                String(anotherUserId)
+            );
+
+            assert.equal(
+                String(current.seatId),
+                String(original.seatId)
+            );
+
+            assert.equal(current.status, "held");
+
+            assert.equal(
+                current.expiresAt.getTime(),
+                original.expiresAt.getTime()
+            );
+        }
+
+        const ownerRelease = await releaseSeats(
+            String(anotherUserId),
+            requestData([seatA, seatB])
+        );
+
+        assert.equal(ownerRelease.data.releasedSeats, 2);
+
+        assert.equal(
+            await SeatReservation.countDocuments({
+                showtimeId
+            }),
+            0
+        );
+    });
+
     it("should protect booked seats", async function () {
 
         await createReservation(seatA, {
