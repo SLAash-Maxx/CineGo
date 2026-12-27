@@ -78,9 +78,39 @@ describe("Movie API Tests", () => {
         expect(capturedFilter).to.have.property("$or");
     });
 
+    it("returns movie details for a valid movie ID", async () => {
+        const movieId = "675f10000000000000000101";
+        Movie.findById = async () => ({
+            _id: movieId,
+            title: "Colombo Nights",
+            description: "A gripping midnight thriller set in Colombo.",
+            genre: ["Thriller", "Crime"],
+            duration: 128,
+            language: "Sinhala",
+            status: "now_showing"
+        });
+
+        const res = await request(app).get(`/api/movies/${movieId}`);
+
+        expect(res.status).to.equal(200);
+        expect(res.body.success).to.equal(true);
+        expect(res.body.data._id).to.equal(movieId);
+        expect(res.body.data.title).to.equal("Colombo Nights");
+    });
+
     it("returns 400 for invalid movie ID on detail lookup", async () => {
         const res = await request(app).get("/api/movies/not-a-valid-id");
         expect(res.status).to.equal(400);
+        expect(res.body.success).to.equal(false);
+    });
+
+    it("returns 404 when movie is not found on detail lookup", async () => {
+        const missingId = "675f10000000000000000199";
+        Movie.findById = async () => null;
+
+        const res = await request(app).get(`/api/movies/${missingId}`);
+
+        expect(res.status).to.equal(404);
         expect(res.body.success).to.equal(false);
     });
 
@@ -95,6 +125,20 @@ describe("Movie API Tests", () => {
             .set("Authorization", `Bearer ${customerToken}`)
             .send({ title: "Customer Attempt" });
         expect(customerRes.status).to.equal(403);
+    });
+
+    it("returns 400 when creating a movie with missing or invalid fields", async () => {
+        const res = await request(app)
+            .post("/api/movies")
+            .set("Authorization", `Bearer ${adminToken}`)
+            .send({
+                title: "",
+                duration: -10,
+                genre: []
+            });
+
+        expect(res.status).to.equal(400);
+        expect(res.body.success).to.equal(false);
     });
 
     it("allows admin to create a valid movie", async () => {
@@ -123,6 +167,57 @@ describe("Movie API Tests", () => {
         expect(res.body.data.title).to.equal("Kandy Horizon");
     });
 
+    it("blocks unauthorized users from updating or deactivating a movie", async () => {
+        const movieId = "675f10000000000000000101";
+
+        const putNoAuth = await request(app)
+            .put(`/api/movies/${movieId}`)
+            .send({ duration: 130 });
+        expect(putNoAuth.status).to.equal(401);
+
+        const putCustomer = await request(app)
+            .put(`/api/movies/${movieId}`)
+            .set("Authorization", `Bearer ${customerToken}`)
+            .send({ duration: 130 });
+        expect(putCustomer.status).to.equal(403);
+
+        const deleteNoAuth = await request(app)
+            .delete(`/api/movies/${movieId}`);
+        expect(deleteNoAuth.status).to.equal(401);
+
+        const deleteCustomer = await request(app)
+            .delete(`/api/movies/${movieId}`)
+            .set("Authorization", `Bearer ${customerToken}`);
+        expect(deleteCustomer.status).to.equal(403);
+    });
+
+    it("returns 400 for invalid movie ID on update and deactivate", async () => {
+        const updateRes = await request(app)
+            .put("/api/movies/invalid-movie-id")
+            .set("Authorization", `Bearer ${adminToken}`)
+            .send({ duration: 120 });
+        expect(updateRes.status).to.equal(400);
+        expect(updateRes.body.success).to.equal(false);
+
+        const deleteRes = await request(app)
+            .delete("/api/movies/invalid-movie-id")
+            .set("Authorization", `Bearer ${adminToken}`);
+        expect(deleteRes.status).to.equal(400);
+        expect(deleteRes.body.success).to.equal(false);
+    });
+
+    it("returns 400 when updating a movie with invalid payload", async () => {
+        const movieId = "675f10000000000000000101";
+
+        const res = await request(app)
+            .put(`/api/movies/${movieId}`)
+            .set("Authorization", `Bearer ${adminToken}`)
+            .send({ duration: -5, status: "unknown_status" });
+
+        expect(res.status).to.equal(400);
+        expect(res.body.success).to.equal(false);
+    });
+
     it("allows admin to update an existing movie", async () => {
         const movieId = "675f10000000000000000101";
         Movie.findByIdAndUpdate = async (id, update) => ({
@@ -140,6 +235,19 @@ describe("Movie API Tests", () => {
         expect(res.status).to.equal(200);
         expect(res.body.success).to.equal(true);
         expect(res.body.data.duration).to.equal(132);
+    });
+
+    it("returns 404 when updating a non-existent movie", async () => {
+        const missingId = "675f10000000000000000199";
+        Movie.findByIdAndUpdate = async () => null;
+
+        const res = await request(app)
+            .put(`/api/movies/${missingId}`)
+            .set("Authorization", `Bearer ${adminToken}`)
+            .send({ duration: 125 });
+
+        expect(res.status).to.equal(404);
+        expect(res.body.success).to.equal(false);
     });
 
     it("safely deactivates a movie instead of deleting it", async () => {
@@ -162,5 +270,17 @@ describe("Movie API Tests", () => {
         expect(res.status).to.equal(200);
         expect(res.body.success).to.equal(true);
         expect(res.body.data.status).to.equal("inactive");
+    });
+
+    it("returns 404 when deactivating a non-existent movie", async () => {
+        const missingId = "675f10000000000000000199";
+        Movie.findById = async () => null;
+
+        const res = await request(app)
+            .delete(`/api/movies/${missingId}`)
+            .set("Authorization", `Bearer ${adminToken}`);
+
+        expect(res.status).to.equal(404);
+        expect(res.body.success).to.equal(false);
     });
 });

@@ -4,8 +4,14 @@ import SeatSelection from "./modules/seats/customer/SeatSelection";
 import AdminLayout from "./layouts/AdminLayout";
 import CustomerLayout from "./layouts/CustomerLayout";
 import Placeholder from "./components/Placeholder";
+import RegisterPage from "./modules/users/customer/RegisterPage";
+import LoginPage from "./modules/users/customer/LoginPage";
+import ProfilePage from "./modules/users/customer/ProfilePage";
+import AuthProvider from "./context/AuthProvider";
+import ProtectedRoute from "./components/ProtectedRoute";
 import AdminMoviesPage from "./modules/movies/admin/AdminMoviesPage";
 import CustomerMoviesPage from "./modules/movies/customer/CustomerMoviesPage";
+import MovieDetailsPage from "./modules/movies/customer/MovieDetailsPage";
 import AdminCinemasPage from "./modules/cinemas/admin/AdminCinemasPage";
 import CustomerCinemasPage from "./modules/cinemas/customer/CustomerCinemasPage";
 import ShowtimeManagement from "./modules/showtimes/admin/ShowtimeManagement";
@@ -18,6 +24,7 @@ import BookingManagement from "./modules/bookings/admin/BookingManagement";
 function App() {
     return (
         <BrowserRouter>
+            <AuthProvider>
             <Routes>
 
                 {/* Customer Routes */}
@@ -32,6 +39,7 @@ function App() {
                     } />
 
                     <Route path="movies" element={<CustomerMoviesPage />} />
+                    <Route path="movies/:id" element={<MovieDetailsPage />} />
 
                     <Route path="cinemas" element={<CustomerCinemasPage />} />
 
@@ -50,38 +58,34 @@ function App() {
                     />
 
                     <Route path="booking" element={
-                        <Checkout />
+                        <ProtectedRoute><Checkout /></ProtectedRoute>
                     } />
 
-                    <Route
-                        path="booking/confirmation"
-                        element={<BookingConfirmation />}
-                    />
-
-                    <Route
-                        path="my-bookings"
-                        element={<MyBookings />}
-                    />
-
-                    <Route path="login" element={
-                        <Placeholder
-                            title="Login"
-                            description="User Management"
-                        />
+                    <Route path="booking/confirmation" element={
+                        <ProtectedRoute><BookingConfirmation /></ProtectedRoute>
                     } />
 
-                    <Route path="register" element={
-                        <Placeholder
-                            title="Register"
-                            description="User Registration"
-                        />
+                    <Route path="my-bookings" element={
+                        <ProtectedRoute><MyBookings /></ProtectedRoute>
+                    } />
+
+                    <Route path="login" element={<LoginPage />} />
+
+                    <Route path="register" element={<RegisterPage />} />
+
+                    <Route path="profile" element={
+                        <ProtectedRoute><ProfilePage /></ProtectedRoute>
                     } />
 
                 </Route>
 
                 {/* Admin Routes */}
 
-                <Route path="/admin" element={<AdminLayout />}>
+                <Route path="/admin" element={
+                    <ProtectedRoute role="admin">
+                        <AdminLayout />
+                    </ProtectedRoute>
+                }>
 
                     <Route index element={
                         <Placeholder
@@ -130,6 +134,7 @@ function App() {
                 } />
 
             </Routes>
+            </AuthProvider>
         </BrowserRouter>
     );
 }

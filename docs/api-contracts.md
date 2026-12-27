@@ -201,6 +201,31 @@ be sent to authorized users or admins.
 13. Release expired seat holds safely.
 14. Prevent deletion of referenced records.
 
+## Auth Decisions (Member 1)
+- Token: JWT, expires in 1 day, sent as `Authorization: Bearer <token>`
+- Roles: customer, admin (public registration is always customer)
+- req.user: { id, role }
+- Middleware: requireAuth, requireRole("admin")
+- Logout: client deletes the token
+
+## Auth and Users API (Member 1)
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| POST | /api/auth/register | public | Create a customer account |
+| POST | /api/auth/login | public | Returns `{ token, user }` |
+| GET | /api/users/me | logged in | Own profile |
+| PUT | /api/users/me | logged in | Update `name`, `phone` only |
+
+Send `Authorization: Bearer <token>` on protected routes.
+
+Protecting a route:
+```js
+const { requireAuth, requireRole } = require("../middleware/auth");
+router.post("/", requireAuth, requireRole("admin"), handler);
+```
+`req.user` is `{ id, role }`. Responses use the shared `{ success, message, data }` shape.
+Errors: 400 invalid input, 401 not logged in, 403 wrong role, 409 duplicate email.
 ## 15. Showtime Management Details (Member 4)
 
 See [showtime-management.md](./showtime-management.md) for request fields, query filters, UTC/Sri Lanka time handling, overlap rules, cancellation semantics and integration dependencies.

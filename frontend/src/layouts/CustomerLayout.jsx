@@ -1,8 +1,10 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { Film } from "lucide-react";
 import "./CustomerLayout.css";
+import { useAuth } from "../hooks/useAuth";
 
 function CustomerLayout() {
+    const { user, logout } = useAuth();
     return (
         <div className="customer-layout">
 
@@ -21,11 +23,18 @@ function CustomerLayout() {
                     <NavLink to="/my-bookings">
                         My Bookings
                     </NavLink>
+                    {user && <NavLink to="/profile">Profile</NavLink>}
                 </nav>
 
-                <NavLink to="/login" className="login-button">
-                    Login
-                </NavLink>
+                                {user ? (
+                    <button type="button" className="login-button" onClick={logout}>
+                        Logout ({user.name})
+                    </button>
+                ) : (
+                    <NavLink to="/login" className="login-button">
+                        Login
+                    </NavLink>
+                )}
 
             </header>
 
