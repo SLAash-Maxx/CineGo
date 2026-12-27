@@ -3,68 +3,27 @@ import { Link, useSearchParams } from "react-router-dom";
 import Button from "../../../components/ui/Button";
 import Input from "../../../components/ui/Input";
 import { getMovies } from "../services/movieService";
+import {
+    CUSTOMER_SORT_OPTIONS,
+    CUSTOMER_STATUS_TABS,
+    extractUniqueGenres,
+    extractUniqueLanguages,
+    filterAndSortMovies,
+    formatReleaseDate,
+    getTitleInitials,
+    MOVIE_STATUS_LABELS
+} from "../utils/movieUtils";
 import "./CustomerMoviesPage.css";
 
-const STATUS_TABS = [
-    { value: "", label: "All Movies" },
-    { value: "now_showing", label: "Now Showing" },
-    { value: "coming_soon", label: "Coming Soon" }
-];
-
-const STATUS_LABELS = {
-    now_showing: "Now Showing",
-    coming_soon: "Coming Soon"
-};
-
-const SORT_OPTIONS = [
-    { value: "release_desc", label: "Newest Releases" },
-    { value: "title_asc", label: "Title (A-Z)" },
-    { value: "title_desc", label: "Title (Z-A)" },
-    { value: "duration_asc", label: "Shortest Duration" },
-    { value: "duration_desc", label: "Longest Duration" }
-];
-
-const VALID_STATUSES = new Set(STATUS_TABS.map((tab) => tab.value));
-const VALID_SORTS = new Set(SORT_OPTIONS.map((option) => option.value));
-
-const formatReleaseDate = (value) => {
-    if (!value) {
-        return "";
-    }
-    const parsed = new Date(value);
-    if (Number.isNaN(parsed.getTime())) {
-        return "";
-    }
-    return new Intl.DateTimeFormat("en-LK", {
-        timeZone: "Asia/Colombo",
-        year: "numeric",
-        month: "short",
-        day: "numeric"
-    }).format(parsed);
-};
-
-const getTitleInitials = (title = "") => {
-    return (
-        title
-            .trim()
-            .split(/\s+/)
-            .slice(0, 2)
-            .map((word) => word[0]?.toUpperCase() || "")
-            .join("") || "CG"
-    );
-};
-
-const toTimestamp = (value) => {
-    if (!value) {
-        return 0;
-    }
-    const time = new Date(value).getTime();
-    return Number.isNaN(time) ? 0 : time;
-};
+const VALID_STATUSES = new Set(CUSTOMER_STATUS_TABS.map((tab) => tab.value));
+const VALID_SORTS = new Set(CUSTOMER_SORT_OPTIONS.map((option) => option.value));
 
 function MoviePosterCard({ movie }) {
     const [posterFailed, setPosterFailed] = useState(false);
-    const releaseText = formatReleaseDate(movie.releaseDate);
+    const releaseText = formatReleaseDate(movie.releaseDate, {
+        month: "short",
+        fallback: ""
+    });
     const detailsPath = `/movies/${movie._id}`;
 
     return (
@@ -89,9 +48,9 @@ function MoviePosterCard({ movie }) {
                     )}
                 </Link>
 
-                {STATUS_LABELS[movie.status] && (
+                {MOVIE_STATUS_LABELS[movie.status] && (
                     <span className={`movie-card-status movie-card-status-${movie.status}`}>
-                        {STATUS_LABELS[movie.status]}
+                        {MOVIE_STATUS_LABELS[movie.status]}
                     </span>
                 )}
             </div>
@@ -200,30 +159,8 @@ function CustomerMoviesPage() {
                 search: appliedSearch
             });
             setMovies(list);
-
-            setKnownGenres((prev) => {
-                const merged = new Set(prev);
-                list.forEach((movie) => {
-                    if (Array.isArray(movie.genre)) {
-                        movie.genre.forEach((item) => {
-                            if (item) {
-                                merged.add(item);
-                            }
-                        });
-                    }
-                });
-                return Array.from(merged).sort((a, b) => a.localeCompare(b));
-            });
-
-            setKnownLanguages((prev) => {
-                const merged = new Set(prev);
-                list.forEach((movie) => {
-                    if (movie.language) {
-                        merged.add(movie.language.trim());
-                    }
-                });
-                return Array.from(merged).sort((a, b) => a.localeCompare(b));
-            });
+            setKnownGenres((prev) => extractUniqueGenres(list, prev));
+            setKnownLanguages((prev) => extractUniqueLanguages(list, prev));
         } catch (err) {
             const message =
                 err?.response?.data?.message ||
@@ -238,33 +175,10 @@ function CustomerMoviesPage() {
         loadMovies();
     }, [loadMovies]);
 
-    const displayedMovies = useMemo(() => {
-        const filtered = languageFilter
-            ? movies.filter(
-                  (movie) =>
-                      (movie.language || "").trim().toLowerCase() ===
-                      languageFilter.toLowerCase()
-              )
-            : movies;
-
-        const sorted = [...filtered];
-        sorted.sort((a, b) => {
-            switch (sortBy) {
-                case "title_asc":
-                    return (a.title || "").localeCompare(b.title || "");
-                case "title_desc":
-                    return (b.title || "").localeCompare(a.title || "");
-                case "duration_asc":
-                    return (Number(a.duration) || 0) - (Number(b.duration) || 0);
-                case "duration_desc":
-                    return (Number(b.duration) || 0) - (Number(a.duration) || 0);
-                case "release_desc":
-                default:
-                    return toTimestamp(b.releaseDate) - toTimestamp(a.releaseDate);
-            }
-        });
-        return sorted;
-    }, [movies, languageFilter, sortBy]);
+    const displayedMovies = useMemo(
+        () => filterAndSortMovies(movies, { language: languageFilter, sortBy }),
+        [movies, languageFilter, sortBy]
+    );
 
     const handleSearchSubmit = (event) => {
         event.preventDefault();
@@ -284,7 +198,7 @@ function CustomerMoviesPage() {
     if (statusFilter) {
         activeFilterChips.push({
             key: "status",
-            label: `Status: ${STATUS_LABELS[statusFilter] || statusFilter}`,
+            label: `Status: ${MOVIE_STATUS_LABELS[statusFilter] || statusFilter}`,
             onRemove: () => setStatusFilter("")
         });
     }
@@ -333,7 +247,7 @@ function CustomerMoviesPage() {
                     role="group"
                     aria-label="Filter movies by status"
                 >
-                    {STATUS_TABS.map((tab) => (
+                    {CUSTOMER_STATUS_TABS.map((tab) => (
                         <button
                             key={tab.value || "all"}
                             type="button"
@@ -465,7 +379,7 @@ function CustomerMoviesPage() {
                                 value={sortBy}
                                 onChange={(event) => setSortBy(event.target.value)}
                             >
-                                {SORT_OPTIONS.map((option) => (
+                                {CUSTOMER_SORT_OPTIONS.map((option) => (
                                     <option key={option.value} value={option.value}>
                                         {option.label}
                                     </option>
