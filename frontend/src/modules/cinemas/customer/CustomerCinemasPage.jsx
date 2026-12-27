@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
     Building2,
+    CalendarDays,
     ChevronDown,
     ChevronUp,
     MapPin,
@@ -16,6 +18,10 @@ import {
     getCinemas,
     getHallsByCinema
 } from "../services/cinemaService";
+import {
+    buildShowtimesUrl,
+    filterCustomerCinemas
+} from "../utils/cinemaHelpers";
 import "./CustomerCinemasPage.css";
 
 function CustomerCinemasPage() {
@@ -113,22 +119,14 @@ function CustomerCinemasPage() {
         return Array.from(unique).sort((a, b) => a.localeCompare(b));
     }, [cinemas]);
 
-    const filteredCinemas = useMemo(() => {
-        const term = search.trim().toLowerCase();
-        return cinemas.filter((cinema) => {
-            const matchesLocation =
-                selectedLocation === "all" ||
-                cinema.location?.toLowerCase() === selectedLocation.toLowerCase();
-
-            const matchesSearch =
-                !term ||
-                cinema.name?.toLowerCase().includes(term) ||
-                cinema.location?.toLowerCase().includes(term) ||
-                cinema.address?.toLowerCase().includes(term);
-
-            return matchesLocation && matchesSearch;
-        });
-    }, [cinemas, search, selectedLocation]);
+    const filteredCinemas = useMemo(
+        () =>
+            filterCustomerCinemas(cinemas, {
+                search,
+                location: selectedLocation
+            }),
+        [cinemas, search, selectedLocation]
+    );
 
     const hasFilters = search.trim() !== "" || selectedLocation !== "all";
 
@@ -263,19 +261,29 @@ function CustomerCinemasPage() {
                                         </div>
                                     </div>
 
-                                    <Button
-                                        variant={isExpanded ? "secondary" : "primary"}
-                                        onClick={() => handleToggleBranch(cinema._id)}
-                                        aria-expanded={isExpanded}
-                                        aria-controls={`cinema-halls-${cinema._id}`}
-                                    >
-                                        <span>{isExpanded ? "Hide Halls" : "View Halls"}</span>
-                                        {isExpanded ? (
-                                            <ChevronUp size={16} aria-hidden="true" />
-                                        ) : (
-                                            <ChevronDown size={16} aria-hidden="true" />
-                                        )}
-                                    </Button>
+                                    <div className="cg-customer-card-actions">
+                                        <Link
+                                            to={buildShowtimesUrl({ cinemaId: cinema._id })}
+                                            className="cg-customer-showtimes-link"
+                                        >
+                                            <CalendarDays size={15} aria-hidden="true" />
+                                            <span>Showtimes</span>
+                                        </Link>
+
+                                        <Button
+                                            variant={isExpanded ? "secondary" : "primary"}
+                                            onClick={() => handleToggleBranch(cinema._id)}
+                                            aria-expanded={isExpanded}
+                                            aria-controls={`cinema-halls-${cinema._id}`}
+                                        >
+                                            <span>{isExpanded ? "Hide Halls" : "View Halls"}</span>
+                                            {isExpanded ? (
+                                                <ChevronUp size={16} aria-hidden="true" />
+                                            ) : (
+                                                <ChevronDown size={16} aria-hidden="true" />
+                                            )}
+                                        </Button>
+                                    </div>
                                 </div>
 
                                 <div className="cg-customer-cinema-meta">
@@ -333,6 +341,15 @@ function CustomerCinemasPage() {
                                                                     {hall.capacity} seats
                                                                 </span>
                                                             )}
+                                                            <Link
+                                                                to={buildShowtimesUrl({
+                                                                    cinemaId: cinema._id,
+                                                                    hallId: hall._id
+                                                                })}
+                                                                className="cg-customer-hall-showtimes-link"
+                                                            >
+                                                                Showtimes
+                                                            </Link>
                                                         </div>
                                                     </div>
                                                 ))}
