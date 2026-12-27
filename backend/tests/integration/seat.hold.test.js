@@ -348,6 +348,185 @@ describeDB("Atomic Seat Hold Integration Tests", function () {
         );
     });
 
+    it("should allow only one identical multi-seat hold", async function () {
+
+        const users = [userId, anotherUserId];
+
+        const results = await Promise.allSettled([
+            holdSeats(
+                String(userId),
+                requestData([seatA, seatB])
+            ),
+            holdSeats(
+                String(anotherUserId),
+                requestData([seatB, seatA])
+            )
+        ]);
+
+        const successful = results.filter(
+            (result) => result.status === "fulfilled"
+        );
+
+        const failed = results.filter(
+            (result) => result.status === "rejected"
+        );
+
+        assert.equal(successful.length, 1);
+        assert.equal(failed.length, 1);
+        assert.equal(failed[0].reason.statusCode, 409);
+        assert.equal(successful[0].value.data.totalSeats, 2);
+
+        const winner = users[
+            results.findIndex(
+                (result) => result.status === "fulfilled"
+            )
+        ];
+
+        const reservations = await SeatReservation.find({
+            showtimeId
+        }).lean();
+
+        assert.equal(reservations.length, 2);
+
+        assert.deepEqual(
+            reservations.map(
+                (item) => String(item.seatId)
+            ).sort(),
+            [String(seatA._id), String(seatB._id)].sort()
+        );
+
+        for (const reservation of reservations) {
+            assert.equal(
+                String(reservation.userId),
+                String(winner)
+            );
+
+            assert.equal(reservation.status, "held");
+        }
+    });
+
+    it("should prevent partial overlapping holds", async function () {
+
+        const results = await Promise.allSettled([
+            holdSeats(
+                String(userId),
+                requestData([seatA, seatB])
+            ),
+            holdSeats(
+                String(anotherUserId),
+                requestData([seatB])
+            )
+        ]);
+
+        const successful = results.filter(
+            (result) => result.status === "fulfilled"
+        );
+
+        const failed = results.filter(
+            (result) => result.status === "rejected"
+        );
+
+        assert.equal(successful.length, 1);
+        assert.equal(failed.length, 1);
+        assert.equal(failed[0].reason.statusCode, 409);
+
+        const firstWon =
+            results[0].status === "fulfilled";
+
+        const winner = firstWon
+            ? userId
+            : anotherUserId;
+
+        const expectedSeats = firstWon
+            ? [String(seatA._id), String(seatB._id)]
+            : [String(seatB._id)];
+
+        const reservations = await SeatReservation.find({
+            showtimeId
+        }).lean();
+
+        assert.equal(
+            reservations.length,
+            expectedSeats.length
+        );
+
+        assert.equal(
+            successful[0].value.data.totalSeats,
+            expectedSeats.length
+        );
+
+        assert.deepEqual(
+            reservations.map(
+                (item) => String(item.seatId)
+            ).sort(),
+            expectedSeats.sort()
+        );
+
+        for (const reservation of reservations) {
+            assert.equal(
+                String(reservation.userId),
+                String(winner)
+            );
+
+            assert.equal(reservation.status, "held");
+        }
+    });
+
+    it("should allow independent concurrent holds", async function () {
+
+        const results = await Promise.allSettled([
+            holdSeats(
+                String(userId),
+                requestData([seatA])
+            ),
+            holdSeats(
+                String(anotherUserId),
+                requestData([seatB])
+            )
+        ]);
+
+        for (const result of results) {
+            if (result.status === "rejected") {
+                throw result.reason;
+            }
+
+            assert.equal(result.value.success, true);
+            assert.equal(result.value.data.totalSeats, 1);
+        }
+
+        const reservations = await SeatReservation.find({
+            showtimeId
+        }).lean();
+
+        assert.equal(reservations.length, 2);
+
+        const firstSeat = reservations.find(
+            (item) =>
+                String(item.seatId) === String(seatA._id)
+        );
+
+        const secondSeat = reservations.find(
+            (item) =>
+                String(item.seatId) === String(seatB._id)
+        );
+
+        assert.ok(firstSeat);
+        assert.ok(secondSeat);
+
+        assert.equal(
+            String(firstSeat.userId),
+            String(userId)
+        );
+
+        assert.equal(
+            String(secondSeat.userId),
+            String(anotherUserId)
+        );
+
+        assert.equal(firstSeat.status, "held");
+        assert.equal(secondSeat.status, "held");
+    });
+
     it("should prevent concurrent double reservations", async function () {
 
         const results = await Promise.allSettled([
