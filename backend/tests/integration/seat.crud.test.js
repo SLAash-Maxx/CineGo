@@ -154,6 +154,76 @@ describeDatabase("Seat CRUD Database Testing", function () {
         assert.equal(updatedSeat.status, "unavailable");
     });
 
+
+    it("should reject lowercase duplicate seat rows", async () => {
+        await Seat.create(validSeat());
+
+        const response = await request(app)
+            .post("/seats")
+            .send({
+                ...validSeat(),
+                row: "a"
+            });
+
+        assert.equal(response.status, 409);
+        assert.equal(response.body.success, false);
+        assert.equal(await Seat.countDocuments(), 1);
+    });
+
+    it("should reject whitespace duplicate seat rows", async () => {
+        await Seat.create(validSeat());
+
+        const response = await request(app)
+            .post("/seats")
+            .send({
+                ...validSeat(),
+                row: " A "
+            });
+
+        assert.equal(response.status, 409);
+        assert.equal(response.body.success, false);
+        assert.equal(await Seat.countDocuments(), 1);
+    });
+
+    it("should allow the same seat number in different halls", async () => {
+        const secondHallId = new mongoose.Types.ObjectId();
+
+        await mongoose.connection.collection("halls").insertOne({
+            _id: secondHallId,
+            name: "Second Test Hall",
+            status: "active"
+        });
+
+        await Seat.create(validSeat());
+
+        const response = await request(app)
+            .post("/seats")
+            .send({
+                ...validSeat(),
+                hallId: secondHallId.toString()
+            });
+
+        assert.equal(response.status, 201);
+        assert.equal(response.body.success, true);
+
+        assert.equal(
+            await Seat.countDocuments({
+                row: "A",
+                seatNumber: 1
+            }),
+            2
+        );
+
+        assert.equal(
+            await Seat.countDocuments({
+                hallId: secondHallId,
+                row: "A",
+                seatNumber: 1
+            }),
+            1
+        );
+    });
+
     it("should prevent duplicate seats", async () => {
         await Seat.create(validSeat());
 
