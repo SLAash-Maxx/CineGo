@@ -219,6 +219,43 @@ describeDB("Atomic Seat Hold Integration Tests", function () {
         );
     });
 
+
+    it("should reject mixed hall seats without partial holds", async function () {
+        const foreignHallId = objectId();
+
+        await mongoose.connection.collection("halls").insertOne({
+            _id: foreignHallId,
+            name: "Foreign Test Hall",
+            status: "active"
+        });
+
+        const foreignSeat = await Seat.create({
+            hallId: foreignHallId,
+            row: "B",
+            seatNumber: 7,
+            seatType: "standard",
+            status: "active"
+        });
+
+        await assert.rejects(
+            () => holdSeats(
+                String(userId),
+                requestData([seatA, foreignSeat])
+            ),
+            (error) => error.statusCode === 409
+        );
+
+        const reservationCount =
+            await SeatReservation.countDocuments({
+                showtimeId,
+                seatId: {
+                    $in: [seatA._id, foreignSeat._id]
+                }
+            });
+
+        assert.equal(reservationCount, 0);
+    });
+
     it("should reject a seat belonging to another hall", async function () {
 
         const foreignSeat = await Seat.create({
