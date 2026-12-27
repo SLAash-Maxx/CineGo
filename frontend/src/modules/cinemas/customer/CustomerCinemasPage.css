@@ -1,0 +1,293 @@
+.cg-customer-cinemas {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 8px 0 32px;
+}
+
+.cg-customer-cinemas-hero {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 20px;
+    flex-wrap: wrap;
+    padding: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--border-radius);
+}
+
+.cg-customer-cinemas-eyebrow {
+    display: inline-block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--primary);
+    margin-bottom: 6px;
+}
+
+.cg-customer-cinemas-hero h1 {
+    margin: 0 0 8px;
+    font-size: 1.85rem;
+}
+
+.cg-customer-cinemas-subtitle {
+    margin: 0;
+    color: var(--text-secondary);
+    max-width: 640px;
+    line-height: 1.5;
+}
+
+.cg-customer-cinemas-count {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 96px;
+    padding: 12px 18px;
+    border-radius: 10px;
+    background: var(--background);
+    border: 1px solid var(--border);
+}
+
+.cg-customer-cinemas-count strong {
+    font-size: 1.65rem;
+    color: var(--primary);
+}
+
+.cg-customer-cinemas-count span {
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+}
+
+.cg-customer-cinemas-filters {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr auto;
+    gap: 14px;
+    align-items: end;
+    padding: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--border-radius);
+}
+
+.cg-customer-cinemas-filters .cg-input-group {
+    margin-bottom: 0;
+}
+
+.cg-customer-location-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.cg-customer-location-field label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+}
+
+.cg-customer-select {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--background);
+    color: var(--text);
+    outline: none;
+}
+
+.cg-customer-select:focus {
+    border-color: var(--primary);
+}
+
+.cg-customer-cinemas-error {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: var(--border-radius);
+    background: rgba(239, 68, 68, 0.14);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    color: #FCA5A5;
+}
+
+.cg-customer-cinemas-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 40px 24px;
+    text-align: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--border-radius);
+    color: var(--text-secondary);
+}
+
+.cg-customer-cinemas-state p {
+    margin: 0;
+}
+
+.cg-customer-cinema-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.cg-customer-cinema-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--border-radius);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.cg-customer-cinema-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.cg-customer-cinema-title-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.cg-customer-cinema-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(229, 9, 20, 0.14);
+    border: 1px solid rgba(229, 9, 20, 0.35);
+    color: var(--primary);
+    flex-shrink: 0;
+}
+
+.cg-customer-cinema-title-row h2 {
+    margin: 0 0 6px;
+    font-size: 1.25rem;
+}
+
+.cg-customer-location-pill {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--background);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+}
+
+.cg-customer-cinema-meta {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    color: var(--text-secondary);
+    font-size: 0.92rem;
+}
+
+.cg-customer-cinema-meta p {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cg-customer-halls-drawer {
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.cg-customer-halls-heading {
+    margin: 0;
+    font-size: 0.98rem;
+    color: var(--text);
+}
+
+.cg-customer-halls-error {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: rgba(239, 68, 68, 0.14);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    color: #FCA5A5;
+    font-size: 0.9rem;
+}
+
+.cg-customer-halls-empty {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+}
+
+.cg-customer-hall-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+}
+
+.cg-customer-hall-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    border-radius: 10px;
+    background: var(--background);
+    border: 1px solid var(--border);
+}
+
+.cg-customer-hall-info {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text);
+}
+
+.cg-customer-hall-tags {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.cg-customer-screen-badge {
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: rgba(229, 9, 20, 0.14);
+    border: 1px solid rgba(229, 9, 20, 0.35);
+    color: #FCA5A5;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.cg-customer-capacity-badge {
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+}
+
+@media (max-width: 800px) {
+    .cg-customer-cinemas-filters {
+        grid-template-columns: 1fr;
+    }
+}

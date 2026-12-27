@@ -1,0 +1,144 @@
+.bk-confirmation {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px 24px 70px;
+}
+
+.bk-confirmation-heading {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.bk-confirmation-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 90px;
+    height: 90px;
+    margin: 0 auto 22px;
+    border-radius: 50%;
+    background: rgba(34, 197, 94, 0.12);
+    color: #22C55E;
+}
+
+.bk-confirmation-heading > span {
+    color: #22C55E;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.bk-confirmation-heading h1 {
+    margin: 12px 0;
+    font-size: 38px;
+    color: #FFFFFF;
+}
+
+.bk-confirmation-heading p {
+    color: #9CA3AF;
+    font-size: 15px;
+    line-height: 1.7;
+}
+
+.bk-confirmation-progress {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 32px;
+}
+
+.bk-confirmation-progress span {
+    padding: 10px 16px;
+    border-radius: 8px;
+    background: #161922;
+    border: 1px solid #292D38;
+    color: #9CA3AF;
+    font-size: 13px;
+}
+
+.bk-confirmation-progress .bk-confirmation-current {
+    background: rgba(34, 197, 94, 0.1);
+    border-color: #22C55E;
+    color: #22C55E;
+}
+
+.bk-confirmation-actions {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 30px;
+}
+
+.bk-confirmation-primary,
+.bk-confirmation-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 14px 22px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.2s;
+}
+
+.bk-confirmation-primary {
+    background: #E50914;
+    color: #FFFFFF;
+}
+
+.bk-confirmation-primary:hover {
+    background: #B20710;
+}
+
+.bk-confirmation-secondary {
+    background: #161922;
+    border: 1px solid #292D38;
+    color: #FFFFFF;
+}
+
+.bk-confirmation-secondary:hover {
+    background: #292D38;
+}
+
+.bk-confirmation-empty {
+    max-width: 600px;
+    margin: 40px auto;
+    padding: 40px 24px;
+    background: #161922;
+    border: 1px solid #292D38;
+    border-radius: 16px;
+    text-align: center;
+}
+
+.bk-confirmation-empty > svg {
+    color: #9CA3AF;
+}
+
+.bk-confirmation-empty p {
+    color: #9CA3AF;
+    line-height: 1.7;
+    margin-bottom: 24px;
+}
+
+@media (max-width: 480px) {
+    .bk-confirmation {
+        padding: 28px 16px 50px;
+    }
+
+    .bk-confirmation-heading h1 {
+        font-size: 28px;
+    }
+
+    .bk-confirmation-actions {
+        flex-direction: column;
+    }
+
+    .bk-confirmation-progress span {
+        padding: 8px 12px;
+        font-size: 12px;
+    }
+}

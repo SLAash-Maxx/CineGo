@@ -1,9 +1,6 @@
-import {
-    BrowserRouter,
-    Routes,
-    Route
-} from "react-router-dom";
-
+import {BrowserRouter,Routes,Route} from "react-router-dom";
+import SeatManagement from "./modules/seats/admin/SeatManagement";
+import SeatSelection from "./modules/seats/customer/SeatSelection";
 import AdminLayout from "./layouts/AdminLayout";
 import CustomerLayout from "./layouts/CustomerLayout";
 import Placeholder from "./components/Placeholder";
@@ -12,6 +9,17 @@ import LoginPage from "./modules/users/customer/LoginPage";
 import ProfilePage from "./modules/users/customer/ProfilePage";
 import AuthProvider from "./context/AuthProvider";
 import ProtectedRoute from "./components/ProtectedRoute";
+import AdminMoviesPage from "./modules/movies/admin/AdminMoviesPage";
+import CustomerMoviesPage from "./modules/movies/customer/CustomerMoviesPage";
+import MovieDetailsPage from "./modules/movies/customer/MovieDetailsPage";
+import AdminCinemasPage from "./modules/cinemas/admin/AdminCinemasPage";
+import CustomerCinemasPage from "./modules/cinemas/customer/CustomerCinemasPage";
+import ShowtimeManagement from "./modules/showtimes/admin/ShowtimeManagement";
+import ShowtimeBrowser from "./modules/showtimes/customer/ShowtimeBrowser";
+import Checkout from "./modules/bookings/customer/Checkout";
+import BookingConfirmation from "./modules/bookings/customer/BookingConfirmation";
+import MyBookings from "./modules/bookings/customer/MyBookings";
+import BookingManagement from "./modules/bookings/admin/BookingManagement";
 
 function App() {
     return (
@@ -24,42 +32,41 @@ function App() {
                 <Route path="/" element={<CustomerLayout />}>
 
                     <Route index element={
-                        <Placeholder title="Home"
-                            description="Welcome to CineGo" />
+                        <Placeholder
+                            title="Home"
+                            description="Welcome to CineGo"
+                        />
                     } />
 
-                    <Route path="movies" element={
-                        <Placeholder title="Movies"
-                            description="Movie Management" />
-                    } />
+                    <Route path="movies" element={<CustomerMoviesPage />} />
+                    <Route path="movies/:id" element={<MovieDetailsPage />} />
 
-                    <Route path="cinemas" element={
-                        <Placeholder title="Cinemas"
-                            description="Cinema Management" />
-                    } />
+                    <Route path="cinemas" element={<CustomerCinemasPage />} />
 
                     <Route path="showtimes" element={
-                        <Placeholder title="Showtimes"
-                            description="Showtime Management" />
+                        <ShowtimeBrowser />
                     } />
 
-                    <Route path="seats" element={
-                        <Placeholder title="Select Seats"
-                            description="Seat Management" />
-                    } />
+                    <Route
+                        path="seats"
+                        element={<SeatSelection />}
+                    />
+
+                    <Route
+                        path="seats/:showtimeId"
+                        element={<SeatSelection />}
+                    />
 
                     <Route path="booking" element={
-                        <ProtectedRoute>
-                            <Placeholder title="Booking"
-                                description="Booking Management" />
-                        </ProtectedRoute>
+                        <ProtectedRoute><Checkout /></ProtectedRoute>
+                    } />
+
+                    <Route path="booking/confirmation" element={
+                        <ProtectedRoute><BookingConfirmation /></ProtectedRoute>
                     } />
 
                     <Route path="my-bookings" element={
-                        <ProtectedRoute>
-                            <Placeholder title="My Bookings"
-                                description="Booking History" />
-                        </ProtectedRoute>
+                        <ProtectedRoute><MyBookings /></ProtectedRoute>
                     } />
 
                     <Route path="login" element={<LoginPage />} />
@@ -81,47 +88,49 @@ function App() {
                 }>
 
                     <Route index element={
-                        <Placeholder title="Dashboard"
-                            description="CineGo Administration" />
+                        <Placeholder
+                            title="Dashboard"
+                            description="CineGo Administration"
+                        />
                     } />
 
                     <Route path="users" element={
-                        <Placeholder title="User Management"
-                            description="Member 1 Module" />
+                        <Placeholder
+                            title="User Management"
+                            description="Member 1 Module"
+                        />
                     } />
 
-                    <Route path="movies" element={
-                        <Placeholder title="Movie Management"
-                            description="Member 2 Module" />
-                    } />
+                    <Route path="movies" element={<AdminMoviesPage />} />
 
-                    <Route path="cinemas" element={
-                        <Placeholder title="Cinema & Hall Management"
-                            description="Member 3 Module" />
-                    } />
+                    <Route
+                        path="cinemas"
+                        element={<AdminCinemasPage />}
+                    />
 
                     <Route path="showtimes" element={
-                        <Placeholder title="Showtime Management"
-                            description="Member 4 Module" />
+                        <ShowtimeManagement />
                     } />
 
-                    <Route path="seats" element={
-                        <Placeholder title="Seat Management"
-                            description="Member 5 Module" />
-                    } />
+                    <Route
+                        path="seats"
+                        element={<SeatManagement />}
+                    />
 
-                    <Route path="bookings" element={
-                        <Placeholder title="Booking Management"
-                            description="Member 6 Module" />
-                    } />
+                    <Route
+                        path="bookings"
+                        element={<BookingManagement />}
+                    />
 
                 </Route>
 
                 {/* Not Found */}
 
                 <Route path="*" element={
-                    <Placeholder title="404"
-                        description="Page Not Found" />
+                    <Placeholder
+                        title="404"
+                        description="Page Not Found"
+                    />
                 } />
 
             </Routes>

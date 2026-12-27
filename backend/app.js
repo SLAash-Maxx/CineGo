@@ -1,5 +1,10 @@
+const seatRoutes = require("./routes/seatRoutes");
+
 const express = require("express");
 const cors = require("cors");
+const movieRoutes = require("./routes/movieRoutes");
+const cinemaRoutes = require("./routes/cinemaRoutes");
+const hallRoutes = require("./routes/hallRoutes");
 
 const app = express();
 
@@ -8,6 +13,9 @@ const CLIENT_URL =
 
 app.use(cors({ origin: CLIENT_URL }));
 app.use(express.json());
+
+app.use("/api/seats", seatRoutes);
+app.use("/api/showtimes", require("./routes/showtimeRoutes"));
 
 app.get("/", (req, res) => {
     res.json({
@@ -24,6 +32,10 @@ app.get("/api/health", (req, res) => {
 
 app.use("/api/auth", require("./routes/authRoutes"));
 app.use("/api/users", require("./routes/userRoutes"));
+app.use("/api/movies", movieRoutes);
+app.use("/api/cinemas", cinemaRoutes);
+app.use("/api/halls", hallRoutes);
+
 app.use(require("./middleware/errorHandler"));
 
 module.exports = app;

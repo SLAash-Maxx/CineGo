@@ -226,3 +226,8 @@ router.post("/", requireAuth, requireRole("admin"), handler);
 ```
 `req.user` is `{ id, role }`. Responses use the shared `{ success, message, data }` shape.
 Errors: 400 invalid input, 401 not logged in, 403 wrong role, 409 duplicate email.
+## 15. Showtime Management Details (Member 4)
+
+See [showtime-management.md](./showtime-management.md) for request fields, query filters, UTC/Sri Lanka time handling, overlap rules, cancellation semantics and integration dependencies.
+
+Showtime writes use the admin JWT contract. `DELETE /showtimes/:id` is a soft cancellation and preserves historical references. It does not physically remove the record.
