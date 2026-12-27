@@ -30,8 +30,12 @@ app.get("/api/health", (req, res) => {
     });
 });
 
+app.use("/api/auth", require("./routes/authRoutes"));
+app.use("/api/users", require("./routes/userRoutes"));
 app.use("/api/movies", movieRoutes);
 app.use("/api/cinemas", cinemaRoutes);
 app.use("/api/halls", hallRoutes);
+
+app.use(require("./middleware/errorHandler"));
 
 module.exports = app;
