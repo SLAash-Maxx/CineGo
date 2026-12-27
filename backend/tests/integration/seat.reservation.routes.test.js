@@ -1,4 +1,4 @@
-const assert = require("node:assert/strict");
+﻿const assert = require("node:assert/strict");
 const request = require("supertest");
 const app = require("../../app");
 
@@ -11,33 +11,25 @@ describe("Protected Seat Reservation Routes", () => {
         ]
     };
 
-    it("should block seat holding until authentication is configured", async () => {
-
+    it("should reject seat holding without authentication", async () => {
         const response = await request(app)
             .post("/api/seats/hold")
             .send(validBody);
 
-        assert.equal(response.status, 503);
+        assert.equal(response.status, 401);
         assert.equal(response.body.success, false);
-
-        assert.equal(
-            response.body.message,
-            "Customer authentication is not configured"
-        );
     });
 
-    it("should block seat release until authentication is configured", async () => {
-
+    it("should reject seat release without authentication", async () => {
         const response = await request(app)
             .post("/api/seats/release")
             .send(validBody);
 
-        assert.equal(response.status, 503);
+        assert.equal(response.status, 401);
         assert.equal(response.body.success, false);
     });
 
     it("should not trust a user ID supplied in the request body", async () => {
-
         const response = await request(app)
             .post("/api/seats/hold")
             .send({
@@ -45,12 +37,11 @@ describe("Protected Seat Reservation Routes", () => {
                 userId: "507f1f77bcf86cd799439013"
             });
 
-        assert.equal(response.status, 503);
+        assert.equal(response.status, 401);
         assert.equal(response.body.success, false);
     });
 
     it("should not trust a role supplied in the request body", async () => {
-
         const response = await request(app)
             .post("/api/seats/release")
             .send({
@@ -59,18 +50,17 @@ describe("Protected Seat Reservation Routes", () => {
                 role: "admin"
             });
 
-        assert.equal(response.status, 503);
+        assert.equal(response.status, 401);
         assert.equal(response.body.success, false);
     });
 
-    it("should not allow an unverified bearer token to bypass protection", async () => {
-
+    it("should reject an unverified bearer token", async () => {
         const response = await request(app)
             .post("/api/seats/hold")
             .set("Authorization", "Bearer fake-token")
             .send(validBody);
 
-        assert.equal(response.status, 503);
+        assert.equal(response.status, 401);
         assert.equal(response.body.success, false);
     });
 
