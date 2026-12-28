@@ -332,3 +332,16 @@ export const pickRelatedMovies = (currentMovie, allMovies, limit = 4) => {
         .slice(0, limit)
         .map((entry) => entry.item);
 };
+export const formatDuration = (minutes) => {
+    const total = Number(minutes);
+    if (!Number.isFinite(total) || total <= 0) {
+        return "-";
+    }
+    const rounded = Math.round(total);
+    const hours = Math.floor(rounded / 60);
+    const mins = rounded % 60;
+    if (hours === 0) {
+        return `${mins}m`;
+    }
+    return `${hours}h ${String(mins).padStart(2, "0")}m`;
+};
