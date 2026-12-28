@@ -1,4 +1,5 @@
 const express = require("express");
+const { requireAuth, requireRole } = require("../middleware/auth");
 const {
     getCinemas,
     getCinemaById,
@@ -13,9 +14,9 @@ const router = express.Router();
 router.get("/", getCinemas);
 router.get("/:id", getCinemaById);
 
-// Admin write endpoints (attach Member 1 auth & admin middleware once merged)
-router.post("/", createCinema);
-router.put("/:id", updateCinema);
-router.delete("/:id", deactivateCinema);
+// Admin write endpoints
+router.post("/", requireAuth, requireRole("admin"), createCinema);
+router.put("/:id", requireAuth, requireRole("admin"), updateCinema);
+router.delete("/:id", requireAuth, requireRole("admin"), deactivateCinema);
 
 module.exports = router;

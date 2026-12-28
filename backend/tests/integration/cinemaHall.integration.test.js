@@ -1,14 +1,23 @@
 const request = require("supertest");
 const mongoose = require("mongoose");
+const jwt = require("jsonwebtoken");
 const app = require("../../app");
 const Cinema = require("../../models/Cinema");
 const Hall = require("../../models/Hall");
+const User = require("../../models/User");
 
 describe("Cinema & Hall Integration Tests", function () {
     let expect;
     let cinemaStore;
     let hallStore;
     const originals = {};
+    let originalJwtSecret;
+    let adminToken;
+    let customerToken;
+    let inactiveAdminToken;
+    const adminId = new mongoose.Types.ObjectId().toString();
+    const customerId = new mongoose.Types.ObjectId().toString();
+    const inactiveAdminId = new mongoose.Types.ObjectId().toString();
 
     const matchesFilter = (doc, filter = {}) => {
         for (const [key, expected] of Object.entries(filter)) {
@@ -38,11 +47,37 @@ describe("Cinema & Hall Integration Tests", function () {
         originals.hallFindById = Hall.findById;
         originals.hallCreate = Hall.create;
         originals.hallFindByIdAndUpdate = Hall.findByIdAndUpdate;
+        originals.userFindById = User.findById;
+        originalJwtSecret = process.env.JWT_SECRET;
+        process.env.JWT_SECRET = process.env.JWT_SECRET || "cinego-test-secret";
+
+        adminToken = jwt.sign(
+            { sub: adminId, role: "admin" },
+            process.env.JWT_SECRET,
+            { algorithm: "HS256", expiresIn: "1h" }
+        );
+        customerToken = jwt.sign(
+            { sub: customerId, role: "customer" },
+            process.env.JWT_SECRET,
+            { algorithm: "HS256", expiresIn: "1h" }
+        );
+        inactiveAdminToken = jwt.sign(
+            { sub: inactiveAdminId, role: "admin" },
+            process.env.JWT_SECRET,
+            { algorithm: "HS256", expiresIn: "1h" }
+        );
     });
 
     beforeEach(function () {
         cinemaStore = new Map();
         hallStore = new Map();
+
+        const users = {
+            [adminId]: { id: adminId, _id: adminId, role: "admin", status: "active" },
+            [customerId]: { id: customerId, _id: customerId, role: "customer", status: "active" },
+            [inactiveAdminId]: { id: inactiveAdminId, _id: inactiveAdminId, role: "admin", status: "inactive" }
+        };
+        User.findById = async (id) => users[String(id)] || null;
 
         Cinema.find = (filter = {}) => ({
             sort: async () =>
@@ -155,11 +190,23 @@ describe("Cinema & Hall Integration Tests", function () {
         Hall.findById = originals.hallFindById;
         Hall.create = originals.hallCreate;
         Hall.findByIdAndUpdate = originals.hallFindByIdAndUpdate;
+        User.findById = originals.userFindById;
     });
+
+    after(function () {
+        if (originalJwtSecret === undefined) {
+            delete process.env.JWT_SECRET;
+        } else {
+            process.env.JWT_SECRET = originalJwtSecret;
+        }
+    });
+
+    const authAdmin = () => ({ Authorization: `Bearer ${adminToken}` });
 
     const createActiveCinema = async (overrides = {}) => {
         const res = await request(app)
             .post("/api/cinemas")
+            .set(authAdmin())
             .send({
                 name: "CineGo Colombo Central",
                 location: "Colombo",
@@ -175,12 +222,14 @@ describe("Cinema & Hall Integration Tests", function () {
         it("should reject hall creation for invalid, missing, and inactive parent cinemas", async function () {
             const invalidRes = await request(app)
                 .post("/api/halls")
+                .set(authAdmin())
                 .send({ cinemaId: "bad-id", name: "Hall 1", screenType: "IMAX" });
             expect(invalidRes.status).to.equal(400);
 
             const missingId = new mongoose.Types.ObjectId().toString();
             const missingRes = await request(app)
                 .post("/api/halls")
+                .set(authAdmin())
                 .send({ cinemaId: missingId, name: "Hall 1", screenType: "IMAX" });
             expect(missingRes.status).to.equal(404);
 
@@ -190,6 +239,7 @@ describe("Cinema & Hall Integration Tests", function () {
             });
             const inactiveRes = await request(app)
                 .post("/api/halls")
+                .set(authAdmin())
                 .send({
                     cinemaId: inactiveCinema._id,
                     name: "Hall 1",
@@ -209,6 +259,7 @@ describe("Cinema & Hall Integration Tests", function () {
 
             const hallRes = await request(app)
                 .post("/api/halls")
+                .set(authAdmin())
                 .send({
                     cinemaId: activeCinema._id,
                     name: "Hall 1",
@@ -220,11 +271,13 @@ describe("Cinema & Hall Integration Tests", function () {
             const missingCinemaId = new mongoose.Types.ObjectId().toString();
             const missingReassign = await request(app)
                 .put(`/api/halls/${hallId}`)
+                .set(authAdmin())
                 .send({ cinemaId: missingCinemaId });
             expect(missingReassign.status).to.equal(404);
 
             const inactiveReassign = await request(app)
                 .put(`/api/halls/${hallId}`)
+                .set(authAdmin())
                 .send({ cinemaId: inactiveCinema._id });
             expect(inactiveReassign.status).to.equal(400);
         });
@@ -238,6 +291,7 @@ describe("Cinema & Hall Integration Tests", function () {
             for (let i = 0; i < screenTypes.length; i += 1) {
                 const res = await request(app)
                     .post("/api/halls")
+                    .set(authAdmin())
                     .send({
                         cinemaId: cinema._id,
                         name: `Hall ${i + 1}`,
@@ -264,11 +318,13 @@ describe("Cinema & Hall Integration Tests", function () {
 
             const shortRes = await request(app)
                 .post("/api/halls")
+                .set(authAdmin())
                 .send({ cinemaId: cinema._id, name: "Hall 1", screenType: "X" });
             expect(shortRes.status).to.equal(400);
 
             const longRes = await request(app)
                 .post("/api/halls")
+                .set(authAdmin())
                 .send({
                     cinemaId: cinema._id,
                     name: "Hall 2",
@@ -289,26 +345,31 @@ describe("Cinema & Hall Integration Tests", function () {
 
             const first = await request(app)
                 .post("/api/halls")
+                .set(authAdmin())
                 .send({ cinemaId: colombo._id, name: "Hall 1", screenType: "IMAX" });
             expect(first.status).to.equal(201);
 
             const duplicateSameCinema = await request(app)
                 .post("/api/halls")
+                .set(authAdmin())
                 .send({ cinemaId: colombo._id, name: "Hall 1", screenType: "2D" });
             expect(duplicateSameCinema.status).to.equal(409);
 
             const sameNameOtherCinema = await request(app)
                 .post("/api/halls")
+                .set(authAdmin())
                 .send({ cinemaId: kandy._id, name: "Hall 1", screenType: "3D" });
             expect(sameNameOtherCinema.status).to.equal(201);
 
             const secondColombo = await request(app)
                 .post("/api/halls")
+                .set(authAdmin())
                 .send({ cinemaId: colombo._id, name: "Hall 2", screenType: "VIP" });
             expect(secondColombo.status).to.equal(201);
 
             const renameCollision = await request(app)
                 .put(`/api/halls/${secondColombo.body.data._id}`)
+                .set(authAdmin())
                 .send({ name: "Hall 1" });
             expect(renameCollision.status).to.equal(409);
         });
@@ -319,6 +380,7 @@ describe("Cinema & Hall Integration Tests", function () {
             const cinema = await createActiveCinema();
             const hallRes = await request(app)
                 .post("/api/halls")
+                .set(authAdmin())
                 .send({
                     cinemaId: cinema._id,
                     name: "Hall 1",
@@ -326,7 +388,9 @@ describe("Cinema & Hall Integration Tests", function () {
                 });
             const hall = hallRes.body.data;
 
-            const deactivateHallRes = await request(app).delete(`/api/halls/${hall._id}`);
+            const deactivateHallRes = await request(app)
+                .delete(`/api/halls/${hall._id}`)
+                .set(authAdmin());
             expect(deactivateHallRes.status).to.equal(200);
             expect(deactivateHallRes.body.data.status).to.equal("inactive");
 
@@ -343,7 +407,9 @@ describe("Cinema & Hall Integration Tests", function () {
             expect(activeHallsRes.body.data).to.have.lengthOf(0);
 
             // Deactivate parent cinema safely
-            const deactivateCinemaRes = await request(app).delete(`/api/cinemas/${cinema._id}`);
+            const deactivateCinemaRes = await request(app)
+                .delete(`/api/cinemas/${cinema._id}`)
+                .set(authAdmin());
             expect(deactivateCinemaRes.status).to.equal(200);
             expect(deactivateCinemaRes.body.data.status).to.equal("inactive");
 
@@ -355,6 +421,7 @@ describe("Cinema & Hall Integration Tests", function () {
             // New halls cannot be added to the deactivated cinema
             const blockedHallRes = await request(app)
                 .post("/api/halls")
+                .set(authAdmin())
                 .send({
                     cinemaId: cinema._id,
                     name: "Hall 2",
@@ -362,6 +429,98 @@ describe("Cinema & Hall Integration Tests", function () {
                 });
             expect(blockedHallRes.status).to.equal(400);
             expect(blockedHallRes.body.message).to.equal("Parent cinema is inactive");
+        });
+    });
+
+    describe("Admin Authorization & Access Control", function () {
+        it("should allow public GET reads without an Authorization header", async function () {
+            const cinema = await createActiveCinema();
+
+            const cinemasRes = await request(app).get("/api/cinemas");
+            expect(cinemasRes.status).to.equal(200);
+
+            const hallsRes = await request(app).get("/api/halls");
+            expect(hallsRes.status).to.equal(200);
+
+            const branchHallsRes = await request(app).get(`/api/halls/cinema/${cinema._id}`);
+            expect(branchHallsRes.status).to.equal(200);
+        });
+
+        it("should return 401 when Authorization token is missing, invalid, or belongs to an inactive user", async function () {
+            const fakeId = new mongoose.Types.ObjectId().toString();
+
+            const noTokenCinema = await request(app).post("/api/cinemas").send({ name: "Test" });
+            expect(noTokenCinema.status).to.equal(401);
+
+            const noTokenHall = await request(app).delete(`/api/halls/${fakeId}`);
+            expect(noTokenHall.status).to.equal(401);
+
+            const badToken = await request(app)
+                .put(`/api/cinemas/${fakeId}`)
+                .set("Authorization", "Bearer invalid.jwt.token")
+                .send({ name: "Updated" });
+            expect(badToken.status).to.equal(401);
+
+            const inactiveUserRes = await request(app)
+                .post("/api/cinemas")
+                .set("Authorization", `Bearer ${inactiveAdminToken}`)
+                .send({
+                    name: "CineGo Inactive Admin Test",
+                    location: "Colombo",
+                    address: "10 Galle Road, Colombo 03",
+                    contactNumber: "+94 11 555 0199"
+                });
+            expect(inactiveUserRes.status).to.equal(401);
+        });
+
+        it("should return 403 when an authenticated customer attempts admin cinema or hall writes", async function () {
+            const cinema = await createActiveCinema();
+            const hallRes = await request(app)
+                .post("/api/halls")
+                .set(authAdmin())
+                .send({ cinemaId: cinema._id, name: "Hall 1", screenType: "IMAX" });
+            const hallId = hallRes.body.data._id;
+
+            const customerAuth = { Authorization: `Bearer ${customerToken}` };
+
+            const postCinema = await request(app)
+                .post("/api/cinemas")
+                .set(customerAuth)
+                .send({
+                    name: "Unauthorized Cinema",
+                    location: "Colombo",
+                    address: "10 Test Street, Colombo",
+                    contactNumber: "011-2345678"
+                });
+            expect(postCinema.status).to.equal(403);
+
+            const putCinema = await request(app)
+                .put(`/api/cinemas/${cinema._id}`)
+                .set(customerAuth)
+                .send({ name: "Tampered" });
+            expect(putCinema.status).to.equal(403);
+
+            const deleteCinema = await request(app)
+                .delete(`/api/cinemas/${cinema._id}`)
+                .set(customerAuth);
+            expect(deleteCinema.status).to.equal(403);
+
+            const postHall = await request(app)
+                .post("/api/halls")
+                .set(customerAuth)
+                .send({ cinemaId: cinema._id, name: "Hall 2", screenType: "2D" });
+            expect(postHall.status).to.equal(403);
+
+            const putHall = await request(app)
+                .put(`/api/halls/${hallId}`)
+                .set(customerAuth)
+                .send({ name: "Tampered Hall" });
+            expect(putHall.status).to.equal(403);
+
+            const deleteHall = await request(app)
+                .delete(`/api/halls/${hallId}`)
+                .set(customerAuth);
+            expect(deleteHall.status).to.equal(403);
         });
     });
 });
