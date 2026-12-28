@@ -11,6 +11,9 @@ import {
 } from "../services/movieService";
 import {
     extractUniqueGenres,
+    extractUniqueLanguages,
+    filterAndSortMovies,
+    formatDuration,
     formatReleaseDate,
     MOVIE_STATUS_LABELS
 } from "../utils/movieUtils";
@@ -45,6 +48,7 @@ function AdminMoviesPage() {
     const [appliedSearch, setAppliedSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("");
     const [genreFilter, setGenreFilter] = useState("");
+    const [languageFilter, setLanguageFilter] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -157,8 +161,18 @@ function AdminMoviesPage() {
         [movies, genreFilter]
     );
 
+    const availableLanguages = useMemo(
+        () => extractUniqueLanguages(movies, languageFilter ? [languageFilter] : []),
+        [movies, languageFilter]
+    );
+
+    const filteredMovies = useMemo(
+        () => filterAndSortMovies(movies, { language: languageFilter, sortBy: "release_desc" }),
+        [movies, languageFilter]
+    );
+
     const summary = useMemo(() => {
-        return movies.reduce(
+        return filteredMovies.reduce(
             (acc, movie) => {
                 acc.total += 1;
                 if (movie.status === "now_showing") {
@@ -172,7 +186,7 @@ function AdminMoviesPage() {
             },
             { total: 0, nowShowing: 0, comingSoon: 0, inactive: 0 }
         );
-    }, [movies]);
+    }, [filteredMovies]);
 
     const handleSearchSubmit = (event) => {
         event.preventDefault();
@@ -208,13 +222,16 @@ function AdminMoviesPage() {
         setAppliedSearch("");
         setStatusFilter("");
         setGenreFilter("");
+        setLanguageFilter("");
         if (willRefetch) {
             setLoading(true);
             setError("");
         }
     };
 
-    const hasActiveFilters = Boolean(appliedSearch || statusFilter || genreFilter);
+    const hasActiveFilters = Boolean(
+        appliedSearch || statusFilter || genreFilter || languageFilter
+    );
 
     const columns = useMemo(
         () => [
@@ -233,7 +250,7 @@ function AdminMoviesPage() {
             },
             {
                 key: "genre",
-                label: "Genres",
+                label: "Genre",
                 render: (movie) => (
                     <div className="admin-movie-genres">
                         {(movie.genre || []).map((item) => (
@@ -247,7 +264,7 @@ function AdminMoviesPage() {
             {
                 key: "duration",
                 label: "Duration",
-                render: (movie) => `${movie.duration} min`
+                render: (movie) => formatDuration(movie.duration)
             },
             {
                 key: "releaseDate",
@@ -295,6 +312,7 @@ function AdminMoviesPage() {
         <section className="admin-movies-page" aria-labelledby="admin-movies-heading">
             <div className="admin-movies-header">
                 <div>
+                    <span className="admin-movies-eyebrow">Admin › Movie Management</span>
                     <h1 id="admin-movies-heading" className="admin-movies-title">
                         Movie Management
                     </h1>
@@ -303,10 +321,19 @@ function AdminMoviesPage() {
                     </p>
                 </div>
                 <div className="admin-movies-header-actions">
-                    <Button variant="secondary" onClick={triggerRefresh} disabled={loading}>
+                    <Button
+                        variant="secondary"
+                        className="admin-movies-btn-outline"
+                        onClick={triggerRefresh}
+                        disabled={loading}
+                    >
                         Refresh List
                     </Button>
-                    <Button variant="primary" onClick={() => setIsCreateModalOpen(true)}>
+                    <Button
+                        variant="primary"
+                        className="admin-movies-btn-primary"
+                        onClick={() => setIsCreateModalOpen(true)}
+                    >
                         + Add Movie
                     </Button>
                 </div>
@@ -315,7 +342,11 @@ function AdminMoviesPage() {
             {statusMessage && (
                 <div className="admin-movies-feedback admin-movies-feedback-success" role="status">
                     <span>{statusMessage}</span>
-                    <Button variant="outline" onClick={() => setStatusMessage("")}>
+                    <Button
+                        variant="outline"
+                        className="admin-movies-btn-outline"
+                        onClick={() => setStatusMessage("")}
+                    >
                         Dismiss
                     </Button>
                 </div>
@@ -328,15 +359,21 @@ function AdminMoviesPage() {
                 </div>
                 <div className="admin-movies-stat-card">
                     <span className="admin-movies-stat-label">Now Showing</span>
-                    <span className="admin-movies-stat-value">{summary.nowShowing}</span>
+                    <span className="admin-movies-stat-value admin-movies-stat-green">
+                        {summary.nowShowing}
+                    </span>
                 </div>
                 <div className="admin-movies-stat-card">
                     <span className="admin-movies-stat-label">Coming Soon</span>
-                    <span className="admin-movies-stat-value">{summary.comingSoon}</span>
+                    <span className="admin-movies-stat-value admin-movies-stat-amber">
+                        {summary.comingSoon}
+                    </span>
                 </div>
                 <div className="admin-movies-stat-card">
                     <span className="admin-movies-stat-label">Inactive</span>
-                    <span className="admin-movies-stat-value">{summary.inactive}</span>
+                    <span className="admin-movies-stat-value admin-movies-stat-muted">
+                        {summary.inactive}
+                    </span>
                 </div>
             </div>
 
@@ -344,7 +381,7 @@ function AdminMoviesPage() {
                 <Input
                     label="Search Movies"
                     type="search"
-                    placeholder="Search by title, description, or language..."
+                    placeholder="Search movies..."
                     value={searchInput}
                     onChange={(event) => setSearchInput(event.target.value)}
                 />
@@ -357,7 +394,7 @@ function AdminMoviesPage() {
                         value={statusFilter}
                         onChange={handleStatusFilterChange}
                     >
-                        <option value="">All Statuses</option>
+                        <option value="">All statuses</option>
                         <option value="now_showing">Now Showing</option>
                         <option value="coming_soon">Coming Soon</option>
                         <option value="inactive">Inactive</option>
@@ -372,7 +409,7 @@ function AdminMoviesPage() {
                         value={genreFilter}
                         onChange={handleGenreFilterChange}
                     >
-                        <option value="">All Genres</option>
+                        <option value="">All genres</option>
                         {availableGenres.map((genre) => (
                             <option key={genre} value={genre}>
                                 {genre}
@@ -381,12 +418,34 @@ function AdminMoviesPage() {
                     </select>
                 </div>
 
+                <div className="admin-movies-select-group">
+                    <label htmlFor="admin-movie-language-filter">Language</label>
+                    <select
+                        id="admin-movie-language-filter"
+                        className="admin-movies-select"
+                        value={languageFilter}
+                        onChange={(event) => setLanguageFilter(event.target.value)}
+                    >
+                        <option value="">All languages</option>
+                        {availableLanguages.map((language) => (
+                            <option key={language} value={language}>
+                                {language}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+
                 <div className="admin-movies-filter-actions">
-                    <Button type="submit" variant="primary">
+                    <Button type="submit" variant="primary" className="admin-movies-btn-primary">
                         Search
                     </Button>
                     {hasActiveFilters && (
-                        <Button type="button" variant="outline" onClick={handleResetFilters}>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="admin-movies-btn-outline"
+                            onClick={handleResetFilters}
+                        >
                             Reset
                         </Button>
                     )}
@@ -408,7 +467,11 @@ function AdminMoviesPage() {
                 </div>
             )}
 
-            {!loading && !error && <DataTable columns={columns} rows={movies} />}
+            {!loading && !error && (
+                <div className="admin-movies-table-shell">
+                    <DataTable columns={columns} rows={filteredMovies} />
+                </div>
+            )}
 
             <MovieFormModal
                 open={isCreateModalOpen}
@@ -453,6 +516,7 @@ function AdminMoviesPage() {
                         <Button
                             type="button"
                             variant="outline"
+                            className="admin-movies-btn-outline"
                             onClick={closeDeactivateDialog}
                             disabled={deactivateLoading}
                         >
@@ -461,6 +525,7 @@ function AdminMoviesPage() {
                         <Button
                             type="button"
                             variant="primary"
+                            className="admin-movies-btn-primary"
                             onClick={handleConfirmDeactivate}
                             disabled={deactivateLoading}
                         >

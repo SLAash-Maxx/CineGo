@@ -9,6 +9,7 @@ import {
     extractUniqueGenres,
     extractUniqueLanguages,
     filterAndSortMovies,
+    formatDuration,
     formatReleaseDate,
     getTitleInitials,
     MOVIE_STATUS_LABELS
@@ -26,6 +27,7 @@ function MoviePosterCard({ movie }) {
         fallback: ""
     });
     const detailsPath = `/movies/${movie._id}`;
+    const genreLine = Array.isArray(movie.genre) ? movie.genre.slice(0, 3).join(", ") : "";
 
     return (
         <article className="movie-card">
@@ -63,27 +65,17 @@ function MoviePosterCard({ movie }) {
                     </Link>
                 </h2>
 
-                <div className="movie-card-meta">
-                    <span>{movie.language}</span>
-                    <span>•</span>
-                    <span>{movie.duration} min</span>
+                {genreLine && <p className="movie-card-genre-line">{genreLine}</p>}
+
+                <div className="movie-card-tags">
+                    <span className="movie-card-tag">{formatDuration(movie.duration)}</span>
+                    {movie.language && (
+                        <span className="movie-card-tag">{movie.language}</span>
+                    )}
                     {releaseText && (
-                        <>
-                            <span>•</span>
-                            <span>{releaseText}</span>
-                        </>
+                        <span className="movie-card-tag">{releaseText}</span>
                     )}
                 </div>
-
-                {Array.isArray(movie.genre) && movie.genre.length > 0 && (
-                    <div className="movie-card-genres">
-                        {movie.genre.map((item) => (
-                            <span key={item} className="movie-card-genre-pill">
-                                {item}
-                            </span>
-                        ))}
-                    </div>
-                )}
 
                 <p className="movie-card-desc">{movie.description}</p>
 
@@ -282,169 +274,181 @@ function CustomerMoviesPage() {
 
     return (
         <section className="customer-movies-page" aria-labelledby="customer-movies-heading">
-            <div className="customer-movies-hero">
-                <div>
-                    <h1 id="customer-movies-heading" className="customer-movies-title">
-                        Browse Movies
-                    </h1>
-                    <p className="customer-movies-subtitle">
-                        Explore movies now showing and coming soon at CineGo theatres.
-                    </p>
-                </div>
+            <div className="customer-movies-shell">
+                <div className="customer-movies-hero">
+                    <div>
+                        <span className="customer-movies-eyebrow">DISCOVER</span>
+                        <h1 id="customer-movies-heading" className="customer-movies-title">
+                            Movies
+                        </h1>
+                        <p className="customer-movies-subtitle">
+                            Explore movies now showing and coming soon at CineGo theatres.
+                        </p>
+                    </div>
 
-                <div
-                    className="customer-movies-tabs"
-                    role="group"
-                    aria-label="Filter movies by status"
-                >
-                    {CUSTOMER_STATUS_TABS.map((tab) => (
-                        <button
-                            key={tab.value || "all"}
-                            type="button"
-                            className={`customer-movies-tab ${
-                                statusFilter === tab.value ? "customer-movies-tab-active" : ""
-                            }`}
-                            aria-pressed={statusFilter === tab.value}
-                            onClick={() => handleStatusChange(tab.value)}
-                        >
-                            {tab.label}
-                        </button>
-                    ))}
-                </div>
-            </div>
-
-            <form className="customer-movies-filters" onSubmit={handleSearchSubmit}>
-                <Input
-                    label="Search Movies"
-                    type="search"
-                    placeholder="Search by title, synopsis, or language..."
-                    value={searchInput}
-                    onChange={(event) => setSearchInput(event.target.value)}
-                />
-
-                <div className="customer-movies-select-group">
-                    <label htmlFor="customer-movie-genre-filter">Genre</label>
-                    <select
-                        id="customer-movie-genre-filter"
-                        className="customer-movies-select"
-                        value={genreFilter}
-                        onChange={(event) => handleGenreChange(event.target.value)}
+                    <div
+                        className="customer-movies-tabs"
+                        role="group"
+                        aria-label="Filter movies by status"
                     >
-                        <option value="">All Genres</option>
-                        {knownGenres.map((genre) => (
-                            <option key={genre} value={genre}>
-                                {genre}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-
-                <div className="customer-movies-select-group">
-                    <label htmlFor="customer-movie-language-filter">Language</label>
-                    <select
-                        id="customer-movie-language-filter"
-                        className="customer-movies-select"
-                        value={languageFilter}
-                        onChange={(event) => setLanguageFilter(event.target.value)}
-                    >
-                        <option value="">All Languages</option>
-                        {knownLanguages.map((language) => (
-                            <option key={language} value={language}>
-                                {language}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-
-                <div className="customer-movies-filter-actions">
-                    <Button type="submit" variant="primary">
-                        Search
-                    </Button>
-                    {hasActiveFilters && (
-                        <Button type="button" variant="outline" onClick={handleResetFilters}>
-                            Reset
-                        </Button>
-                    )}
-                </div>
-            </form>
-
-            {activeFilterChips.length > 0 && (
-                <div className="customer-movies-active-filters" aria-label="Active filters">
-                    {activeFilterChips.map((chip) => (
-                        <button
-                            key={chip.key}
-                            type="button"
-                            className="customer-movies-filter-chip"
-                            onClick={chip.onRemove}
-                            aria-label={`Remove ${chip.label}`}
-                        >
-                            <span>{chip.label}</span>
-                            <span className="customer-movies-chip-close" aria-hidden="true">
-                                ×
-                            </span>
-                        </button>
-                    ))}
-                </div>
-            )}
-
-            {loading && (
-                <div className="customer-movies-state" role="status" aria-live="polite">
-                    Loading movies...
-                </div>
-            )}
-
-            {!loading && error && (
-                <div className="customer-movies-state customer-movies-state-error" role="alert">
-                    <span>{error}</span>
-                    <Button variant="secondary" onClick={handleRetry}>
-                        Try Again
-                    </Button>
-                </div>
-            )}
-
-            {!loading && !error && displayedMovies.length === 0 && (
-                <div className="customer-movies-state">
-                    <span>No movies match your current filters.</span>
-                    {hasActiveFilters && (
-                        <Button variant="outline" onClick={handleResetFilters}>
-                            Clear Filters
-                        </Button>
-                    )}
-                </div>
-            )}
-
-            {!loading && !error && displayedMovies.length > 0 && (
-                <>
-                    <div className="customer-movies-toolbar">
-                        <div className="customer-movies-count">
-                            Showing {displayedMovies.length}{" "}
-                            {displayedMovies.length === 1 ? "movie" : "movies"}
-                        </div>
-
-                        <div className="customer-movies-sort">
-                            <label htmlFor="customer-movie-sort">Sort by</label>
-                            <select
-                                id="customer-movie-sort"
-                                className="customer-movies-select customer-movies-sort-select"
-                                value={sortBy}
-                                onChange={(event) => setSortBy(event.target.value)}
+                        {CUSTOMER_STATUS_TABS.map((tab) => (
+                            <button
+                                key={tab.value || "all"}
+                                type="button"
+                                className={`customer-movies-tab ${
+                                    statusFilter === tab.value ? "customer-movies-tab-active" : ""
+                                }`}
+                                aria-pressed={statusFilter === tab.value}
+                                onClick={() => handleStatusChange(tab.value)}
                             >
-                                {CUSTOMER_SORT_OPTIONS.map((option) => (
-                                    <option key={option.value} value={option.value}>
-                                        {option.label}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                    </div>
-
-                    <div className="customer-movies-grid">
-                        {displayedMovies.map((movie) => (
-                            <MoviePosterCard key={movie._id} movie={movie} />
+                                {tab.label}
+                            </button>
                         ))}
                     </div>
-                </>
-            )}
+                </div>
+
+                <form className="customer-movies-filters" onSubmit={handleSearchSubmit}>
+                    <Input
+                        label="Search Movies"
+                        type="search"
+                        placeholder="Search movies by title, synopsis, or language..."
+                        value={searchInput}
+                        onChange={(event) => setSearchInput(event.target.value)}
+                    />
+
+                    <div className="customer-movies-select-group">
+                        <label htmlFor="customer-movie-genre-filter">Genre</label>
+                        <select
+                            id="customer-movie-genre-filter"
+                            className="customer-movies-select"
+                            value={genreFilter}
+                            onChange={(event) => handleGenreChange(event.target.value)}
+                        >
+                            <option value="">All genres</option>
+                            {knownGenres.map((genre) => (
+                                <option key={genre} value={genre}>
+                                    {genre}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="customer-movies-select-group">
+                        <label htmlFor="customer-movie-language-filter">Language</label>
+                        <select
+                            id="customer-movie-language-filter"
+                            className="customer-movies-select"
+                            value={languageFilter}
+                            onChange={(event) => setLanguageFilter(event.target.value)}
+                        >
+                            <option value="">All languages</option>
+                            {knownLanguages.map((language) => (
+                                <option key={language} value={language}>
+                                    {language}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="customer-movies-filter-actions">
+                        <Button type="submit" variant="primary" className="customer-movies-btn-primary">
+                            Search
+                        </Button>
+                        {hasActiveFilters && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="customer-movies-btn-outline"
+                                onClick={handleResetFilters}
+                            >
+                                Reset
+                            </Button>
+                        )}
+                    </div>
+                </form>
+
+                {activeFilterChips.length > 0 && (
+                    <div className="customer-movies-active-filters" aria-label="Active filters">
+                        {activeFilterChips.map((chip) => (
+                            <button
+                                key={chip.key}
+                                type="button"
+                                className="customer-movies-filter-chip"
+                                onClick={chip.onRemove}
+                                aria-label={`Remove ${chip.label}`}
+                            >
+                                <span>{chip.label}</span>
+                                <span className="customer-movies-chip-close" aria-hidden="true">
+                                    ×
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+                )}
+
+                {loading && (
+                    <div className="customer-movies-state" role="status" aria-live="polite">
+                        Loading movies...
+                    </div>
+                )}
+
+                {!loading && error && (
+                    <div className="customer-movies-state customer-movies-state-error" role="alert">
+                        <span>{error}</span>
+                        <Button variant="secondary" onClick={handleRetry}>
+                            Try Again
+                        </Button>
+                    </div>
+                )}
+
+                {!loading && !error && displayedMovies.length === 0 && (
+                    <div className="customer-movies-state">
+                        <span>No movies match your current filters.</span>
+                        {hasActiveFilters && (
+                            <Button
+                                variant="outline"
+                                className="customer-movies-btn-outline"
+                                onClick={handleResetFilters}
+                            >
+                                Clear Filters
+                            </Button>
+                        )}
+                    </div>
+                )}
+
+                {!loading && !error && displayedMovies.length > 0 && (
+                    <>
+                        <div className="customer-movies-toolbar">
+                            <div className="customer-movies-count">
+                                {displayedMovies.length}{" "}
+                                {displayedMovies.length === 1 ? "movie" : "movies"} found
+                            </div>
+
+                            <div className="customer-movies-sort">
+                                <label htmlFor="customer-movie-sort">Sort by</label>
+                                <select
+                                    id="customer-movie-sort"
+                                    className="customer-movies-select customer-movies-sort-select"
+                                    value={sortBy}
+                                    onChange={(event) => setSortBy(event.target.value)}
+                                >
+                                    {CUSTOMER_SORT_OPTIONS.map((option) => (
+                                        <option key={option.value} value={option.value}>
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className="customer-movies-grid">
+                            {displayedMovies.map((movie) => (
+                                <MoviePosterCard key={movie._id} movie={movie} />
+                            ))}
+                        </div>
+                    </>
+                )}
+            </div>
         </section>
     );
 }
