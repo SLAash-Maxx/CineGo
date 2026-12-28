@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import DataTable from "../../../components/ui/DataTable";
 import Button from "../../../components/ui/Button";
 import Input from "../../../components/ui/Input";
@@ -9,33 +9,17 @@ import {
     getMovies,
     updateMovie
 } from "../services/movieService";
+import {
+    extractUniqueGenres,
+    formatReleaseDate,
+    MOVIE_STATUS_LABELS
+} from "../utils/movieUtils";
 import MovieFormModal from "./MovieFormModal";
 import "./AdminMoviesPage.css";
 
-const STATUS_LABELS = {
-    now_showing: "Now Showing",
-    coming_soon: "Coming Soon",
-    inactive: "Inactive"
-};
-
-const formatReleaseDate = (value) => {
-    if (!value) {
-        return "-";
-    }
-    const parsed = new Date(value);
-    if (Number.isNaN(parsed.getTime())) {
-        return "-";
-    }
-    return new Intl.DateTimeFormat("en-LK", {
-        timeZone: "Asia/Colombo",
-        year: "numeric",
-        month: "short",
-        day: "numeric"
-    }).format(parsed);
-};
-
 function MoviePosterThumb({ posterUrl, title }) {
-    const [failed, setFailed] = useState(false);
+    const [failedUrl, setFailedUrl] = useState("");
+    const failed = Boolean(posterUrl && failedUrl === posterUrl);
 
     if (!posterUrl || failed) {
         return (
@@ -50,7 +34,7 @@ function MoviePosterThumb({ posterUrl, title }) {
             src={posterUrl}
             alt={title}
             className="admin-movie-thumb"
-            onError={() => setFailed(true)}
+            onError={() => setFailedUrl(posterUrl)}
         />
     );
 }
@@ -61,6 +45,7 @@ function AdminMoviesPage() {
     const [appliedSearch, setAppliedSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("");
     const [genreFilter, setGenreFilter] = useState("");
+    const [refreshKey, setRefreshKey] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [statusMessage, setStatusMessage] = useState("");
@@ -70,35 +55,55 @@ function AdminMoviesPage() {
     const [deactivateLoading, setDeactivateLoading] = useState(false);
     const [deactivateError, setDeactivateError] = useState("");
 
-    const loadMovies = useCallback(async () => {
+    useEffect(() => {
+        let cancelled = false;
+        const controller = new AbortController();
+
+        const fetchMovies = async () => {
+            try {
+                const list = await getMovies(
+                    {
+                        includeInactive: true,
+                        search: appliedSearch,
+                        status: statusFilter,
+                        genre: genreFilter
+                    },
+                    { signal: controller.signal }
+                );
+                if (!cancelled) {
+                    setMovies(list);
+                    setError("");
+                    setLoading(false);
+                }
+            } catch (err) {
+                if (!cancelled && err?.code !== "ERR_CANCELED") {
+                    const message =
+                        err?.response?.data?.message ||
+                        "Failed to load movies. Please check the backend connection.";
+                    setError(message);
+                    setLoading(false);
+                }
+            }
+        };
+
+        fetchMovies();
+
+        return () => {
+            cancelled = true;
+            controller.abort();
+        };
+    }, [appliedSearch, statusFilter, genreFilter, refreshKey]);
+
+    const triggerRefresh = () => {
         setLoading(true);
         setError("");
-        try {
-            const list = await getMovies({
-                includeInactive: true,
-                search: appliedSearch,
-                status: statusFilter,
-                genre: genreFilter
-            });
-            setMovies(list);
-        } catch (err) {
-            const message =
-                err?.response?.data?.message ||
-                "Failed to load movies. Please check the backend connection.";
-            setError(message);
-        } finally {
-            setLoading(false);
-        }
-    }, [appliedSearch, statusFilter, genreFilter]);
-
-    useEffect(() => {
-        loadMovies();
-    }, [loadMovies]);
+        setRefreshKey((prev) => prev + 1);
+    };
 
     const handleCreateMovie = async (payload) => {
         const created = await createMovie(payload);
         setStatusMessage(`Movie "${created?.title || payload.title}" created successfully.`);
-        await loadMovies();
+        triggerRefresh();
     };
 
     const handleUpdateMovie = async (payload) => {
@@ -107,7 +112,7 @@ function AdminMoviesPage() {
         }
         const updated = await updateMovie(editingMovie._id, payload);
         setStatusMessage(`Movie "${updated?.title || payload.title}" updated successfully.`);
-        await loadMovies();
+        triggerRefresh();
     };
 
     const openDeactivateDialog = (movie) => {
@@ -136,7 +141,7 @@ function AdminMoviesPage() {
                 `${result.message} ("${deactivatingMovie.title}")`
             );
             setDeactivatingMovie(null);
-            await loadMovies();
+            triggerRefresh();
         } catch (err) {
             const message =
                 err?.response?.data?.message ||
@@ -147,22 +152,10 @@ function AdminMoviesPage() {
         }
     };
 
-    const availableGenres = useMemo(() => {
-        const set = new Set();
-        movies.forEach((movie) => {
-            if (Array.isArray(movie.genre)) {
-                movie.genre.forEach((item) => {
-                    if (item) {
-                        set.add(item);
-                    }
-                });
-            }
-        });
-        if (genreFilter) {
-            set.add(genreFilter);
-        }
-        return Array.from(set).sort((a, b) => a.localeCompare(b));
-    }, [movies, genreFilter]);
+    const availableGenres = useMemo(
+        () => extractUniqueGenres(movies, genreFilter ? [genreFilter] : []),
+        [movies, genreFilter]
+    );
 
     const summary = useMemo(() => {
         return movies.reduce(
@@ -183,14 +176,42 @@ function AdminMoviesPage() {
 
     const handleSearchSubmit = (event) => {
         event.preventDefault();
-        setAppliedSearch(searchInput.trim());
+        const trimmed = searchInput.trim();
+        if (trimmed !== appliedSearch) {
+            setLoading(true);
+            setError("");
+            setAppliedSearch(trimmed);
+        }
+    };
+
+    const handleStatusFilterChange = (event) => {
+        const nextStatus = event.target.value;
+        if (nextStatus !== statusFilter) {
+            setLoading(true);
+            setError("");
+            setStatusFilter(nextStatus);
+        }
+    };
+
+    const handleGenreFilterChange = (event) => {
+        const nextGenre = event.target.value;
+        if (nextGenre !== genreFilter) {
+            setLoading(true);
+            setError("");
+            setGenreFilter(nextGenre);
+        }
     };
 
     const handleResetFilters = () => {
+        const willRefetch = Boolean(appliedSearch || statusFilter || genreFilter);
         setSearchInput("");
         setAppliedSearch("");
         setStatusFilter("");
         setGenreFilter("");
+        if (willRefetch) {
+            setLoading(true);
+            setError("");
+        }
     };
 
     const hasActiveFilters = Boolean(appliedSearch || statusFilter || genreFilter);
@@ -231,14 +252,15 @@ function AdminMoviesPage() {
             {
                 key: "releaseDate",
                 label: "Release Date",
-                render: (movie) => formatReleaseDate(movie.releaseDate)
+                render: (movie) =>
+                    formatReleaseDate(movie.releaseDate, { month: "short", fallback: "-" })
             },
             {
                 key: "status",
                 label: "Status",
                 render: (movie) => (
                     <span className={`admin-movie-status admin-movie-status-${movie.status}`}>
-                        {STATUS_LABELS[movie.status] || movie.status}
+                        {MOVIE_STATUS_LABELS[movie.status] || movie.status}
                     </span>
                 )
             },
@@ -281,7 +303,7 @@ function AdminMoviesPage() {
                     </p>
                 </div>
                 <div className="admin-movies-header-actions">
-                    <Button variant="secondary" onClick={loadMovies} disabled={loading}>
+                    <Button variant="secondary" onClick={triggerRefresh} disabled={loading}>
                         Refresh List
                     </Button>
                     <Button variant="primary" onClick={() => setIsCreateModalOpen(true)}>
@@ -333,7 +355,7 @@ function AdminMoviesPage() {
                         id="admin-movie-status-filter"
                         className="admin-movies-select"
                         value={statusFilter}
-                        onChange={(event) => setStatusFilter(event.target.value)}
+                        onChange={handleStatusFilterChange}
                     >
                         <option value="">All Statuses</option>
                         <option value="now_showing">Now Showing</option>
@@ -348,7 +370,7 @@ function AdminMoviesPage() {
                         id="admin-movie-genre-filter"
                         className="admin-movies-select"
                         value={genreFilter}
-                        onChange={(event) => setGenreFilter(event.target.value)}
+                        onChange={handleGenreFilterChange}
                     >
                         <option value="">All Genres</option>
                         {availableGenres.map((genre) => (
@@ -380,7 +402,7 @@ function AdminMoviesPage() {
             {!loading && error && (
                 <div className="admin-movies-feedback admin-movies-feedback-error" role="alert">
                     <span>{error}</span>
-                    <Button variant="secondary" onClick={loadMovies}>
+                    <Button variant="secondary" onClick={triggerRefresh}>
                         Try Again
                     </Button>
                 </div>

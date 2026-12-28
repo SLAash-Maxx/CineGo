@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Button from "../../../components/ui/Button";
 import Input from "../../../components/ui/Input";
@@ -19,7 +19,8 @@ const VALID_STATUSES = new Set(CUSTOMER_STATUS_TABS.map((tab) => tab.value));
 const VALID_SORTS = new Set(CUSTOMER_SORT_OPTIONS.map((option) => option.value));
 
 function MoviePosterCard({ movie }) {
-    const [posterFailed, setPosterFailed] = useState(false);
+    const [failedUrl, setFailedUrl] = useState("");
+    const posterFailed = Boolean(movie.posterUrl && failedUrl === movie.posterUrl);
     const releaseText = formatReleaseDate(movie.releaseDate, {
         month: "short",
         fallback: ""
@@ -36,7 +37,7 @@ function MoviePosterCard({ movie }) {
                             alt={movie.title}
                             className="movie-card-poster"
                             loading="lazy"
-                            onError={() => setPosterFailed(true)}
+                            onError={() => setFailedUrl(movie.posterUrl)}
                         />
                     ) : (
                         <div className="movie-card-poster-fallback">
@@ -126,6 +127,7 @@ function CustomerMoviesPage() {
     const [searchInput, setSearchInput] = useState(initialSearch);
     const [appliedSearch, setAppliedSearch] = useState(initialSearch);
     const [sortBy, setSortBy] = useState(initialSort);
+    const [refreshKey, setRefreshKey] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
@@ -149,49 +151,95 @@ function CustomerMoviesPage() {
         setSearchParams(nextParams, { replace: true });
     }, [statusFilter, genreFilter, languageFilter, appliedSearch, sortBy, setSearchParams]);
 
-    const loadMovies = useCallback(async () => {
-        setLoading(true);
-        setError("");
-        try {
-            const list = await getMovies({
-                status: statusFilter,
-                genre: genreFilter,
-                search: appliedSearch
-            });
-            setMovies(list);
-            setKnownGenres((prev) => extractUniqueGenres(list, prev));
-            setKnownLanguages((prev) => extractUniqueLanguages(list, prev));
-        } catch (err) {
-            const message =
-                err?.response?.data?.message ||
-                "Unable to load movies right now. Please try again.";
-            setError(message);
-        } finally {
-            setLoading(false);
-        }
-    }, [statusFilter, genreFilter, appliedSearch]);
-
     useEffect(() => {
-        loadMovies();
-    }, [loadMovies]);
+        let cancelled = false;
+        const controller = new AbortController();
+
+        const fetchMovies = async () => {
+            try {
+                const list = await getMovies(
+                    {
+                        status: statusFilter,
+                        genre: genreFilter,
+                        search: appliedSearch
+                    },
+                    { signal: controller.signal }
+                );
+                if (!cancelled) {
+                    setMovies(list);
+                    setKnownGenres((prev) => extractUniqueGenres(list, prev));
+                    setKnownLanguages((prev) => extractUniqueLanguages(list, prev));
+                    setError("");
+                    setLoading(false);
+                }
+            } catch (err) {
+                if (!cancelled && err?.code !== "ERR_CANCELED") {
+                    const message =
+                        err?.response?.data?.message ||
+                        "Unable to load movies right now. Please try again.";
+                    setError(message);
+                    setLoading(false);
+                }
+            }
+        };
+
+        fetchMovies();
+
+        return () => {
+            cancelled = true;
+            controller.abort();
+        };
+    }, [statusFilter, genreFilter, appliedSearch, refreshKey]);
 
     const displayedMovies = useMemo(
         () => filterAndSortMovies(movies, { language: languageFilter, sortBy }),
         [movies, languageFilter, sortBy]
     );
 
+    const handleRetry = () => {
+        setLoading(true);
+        setError("");
+        setRefreshKey((prev) => prev + 1);
+    };
+
+    const handleStatusChange = (nextStatus) => {
+        if (nextStatus !== statusFilter) {
+            setLoading(true);
+            setError("");
+            setStatusFilter(nextStatus);
+        }
+    };
+
+    const handleGenreChange = (nextGenre) => {
+        if (nextGenre !== genreFilter) {
+            setLoading(true);
+            setError("");
+            setGenreFilter(nextGenre);
+        }
+    };
+
     const handleSearchSubmit = (event) => {
         event.preventDefault();
-        setAppliedSearch(searchInput.trim());
+        const trimmed = searchInput.trim();
+        if (trimmed !== appliedSearch) {
+            setLoading(true);
+            setError("");
+            setAppliedSearch(trimmed);
+        }
     };
 
     const handleResetFilters = () => {
+        const willRefetch = Boolean(statusFilter || genreFilter || appliedSearch);
         setStatusFilter("");
         setGenreFilter("");
         setLanguageFilter("");
         setSearchInput("");
         setAppliedSearch("");
         setSortBy("release_desc");
+        if (willRefetch) {
+            setLoading(true);
+            setError("");
+        }
     };
 
     const activeFilterChips = [];
@@ -199,14 +247,14 @@ function CustomerMoviesPage() {
         activeFilterChips.push({
             key: "status",
             label: `Status: ${MOVIE_STATUS_LABELS[statusFilter] || statusFilter}`,
-            onRemove: () => setStatusFilter("")
+            onRemove: () => handleStatusChange("")
         });
     }
     if (genreFilter) {
         activeFilterChips.push({
             key: "genre",
             label: `Genre: ${genreFilter}`,
-            onRemove: () => setGenreFilter("")
+            onRemove: () => handleGenreChange("")
         });
     }
     if (languageFilter) {
@@ -222,6 +270,8 @@ function CustomerMoviesPage() {
             label: `Search: "${appliedSearch}"`,
             onRemove: () => {
                 setSearchInput("");
+                setLoading(true);
+                setError("");
                 setAppliedSearch("");
             }
         });
@@ -255,7 +305,7 @@ function CustomerMoviesPage() {
                                 statusFilter === tab.value ? "customer-movies-tab-active" : ""
                             }`}
                             aria-pressed={statusFilter === tab.value}
-                            onClick={() => setStatusFilter(tab.value)}
+                            onClick={() => handleStatusChange(tab.value)}
                         >
                             {tab.label}
                         </button>
@@ -278,7 +328,7 @@ function CustomerMoviesPage() {
                         id="customer-movie-genre-filter"
                         className="customer-movies-select"
                         value={genreFilter}
-                        onChange={(event) => setGenreFilter(event.target.value)}
+                        onChange={(event) => handleGenreChange(event.target.value)}
                     >
                         <option value="">All Genres</option>
                         {knownGenres.map((genre) => (
@@ -346,7 +396,7 @@ function CustomerMoviesPage() {
             {!loading && error && (
                 <div className="customer-movies-state customer-movies-state-error" role="alert">
                     <span>{error}</span>
-                    <Button variant="secondary" onClick={loadMovies}>
+                    <Button variant="secondary" onClick={handleRetry}>
                         Try Again
                     </Button>
                 </div>
