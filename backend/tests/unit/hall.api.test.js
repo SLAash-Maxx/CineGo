@@ -1,8 +1,10 @@
 const request = require("supertest");
 const mongoose = require("mongoose");
+const jwt = require("jsonwebtoken");
 const app = require("../../app");
 const Cinema = require("../../models/Cinema");
 const Hall = require("../../models/Hall");
+const User = require("../../models/User");
 
 describe("Hall API Tests", function () {
     let expect;
@@ -11,6 +13,10 @@ describe("Hall API Tests", function () {
     let originalHallFindById;
     let originalHallCreate;
     let originalHallFindByIdAndUpdate;
+    let originalUserFindById;
+    let originalJwtSecret;
+    let adminToken;
+    const adminId = new mongoose.Types.ObjectId().toString();
 
     before(async function () {
         ({ expect } = await import("chai"));
@@ -19,6 +25,21 @@ describe("Hall API Tests", function () {
         originalHallFindById = Hall.findById;
         originalHallCreate = Hall.create;
         originalHallFindByIdAndUpdate = Hall.findByIdAndUpdate;
+        originalUserFindById = User.findById;
+        originalJwtSecret = process.env.JWT_SECRET;
+        process.env.JWT_SECRET = process.env.JWT_SECRET || "cinego-test-secret";
+        adminToken = jwt.sign(
+            { sub: adminId, role: "admin" },
+            process.env.JWT_SECRET,
+            { algorithm: "HS256", expiresIn: "1h" }
+        );
+    });
+
+    beforeEach(function () {
+        User.findById = async (id) =>
+            String(id) === adminId
+                ? { id: adminId, _id: adminId, role: "admin", status: "active" }
+                : null;
     });
 
     afterEach(function () {
@@ -27,6 +48,15 @@ describe("Hall API Tests", function () {
         Hall.findById = originalHallFindById;
         Hall.create = originalHallCreate;
         Hall.findByIdAndUpdate = originalHallFindByIdAndUpdate;
+        User.findById = originalUserFindById;
+    });
+
+    after(function () {
+        if (originalJwtSecret === undefined) {
+            delete process.env.JWT_SECRET;
+        } else {
+            process.env.JWT_SECRET = originalJwtSecret;
+        }
     });
 
     describe("GET /api/halls", function () {
@@ -174,6 +204,7 @@ describe("Hall API Tests", function () {
         it("should return HTTP 400 when cinemaId is missing or invalid", async function () {
             const response = await request(app)
                 .post("/api/halls")
+                .set("Authorization", `Bearer ${adminToken}`)
                 .send({ cinemaId: "invalid", name: "Hall 1", screenType: "IMAX" });
 
             expect(response.status).to.equal(400);
@@ -187,6 +218,7 @@ describe("Hall API Tests", function () {
 
             const response = await request(app)
                 .post("/api/halls")
+                .set("Authorization", `Bearer ${adminToken}`)
                 .send({ cinemaId, name: "Hall 1", screenType: "IMAX" });
 
             expect(response.status).to.equal(404);
@@ -200,6 +232,7 @@ describe("Hall API Tests", function () {
 
             const response = await request(app)
                 .post("/api/halls")
+                .set("Authorization", `Bearer ${adminToken}`)
                 .send({ cinemaId, name: "Hall 1", screenType: "IMAX" });
 
             expect(response.status).to.equal(400);
@@ -223,6 +256,7 @@ describe("Hall API Tests", function () {
 
             const response = await request(app)
                 .post("/api/halls")
+                .set("Authorization", `Bearer ${adminToken}`)
                 .send({
                     cinemaId,
                     name: "Hall 1",
@@ -248,6 +282,7 @@ describe("Hall API Tests", function () {
 
             const response = await request(app)
                 .post("/api/halls")
+                .set("Authorization", `Bearer ${adminToken}`)
                 .send({ cinemaId, name: "Hall 1", screenType: "2D" });
 
             expect(response.status).to.equal(409);
@@ -260,12 +295,14 @@ describe("Hall API Tests", function () {
         it("should return HTTP 400 for an invalid hall ID or empty update payload", async function () {
             const badIdRes = await request(app)
                 .put("/api/halls/invalid-id")
+                .set("Authorization", `Bearer ${adminToken}`)
                 .send({ name: "Hall X" });
             expect(badIdRes.status).to.equal(400);
 
             const hallId = new mongoose.Types.ObjectId().toString();
             const emptyRes = await request(app)
                 .put(`/api/halls/${hallId}`)
+                .set("Authorization", `Bearer ${adminToken}`)
                 .send({ capacity: 150 });
             expect(emptyRes.status).to.equal(400);
             expect(emptyRes.body.message).to.equal("No valid fields provided for update");
@@ -287,6 +324,7 @@ describe("Hall API Tests", function () {
 
             const response = await request(app)
                 .put(`/api/halls/${hallId}`)
+                .set("Authorization", `Bearer ${adminToken}`)
                 .send({ name: "VIP Hall 1", screenType: "Dolby Atmos", capacity: 99 });
 
             expect(response.status).to.equal(200);
@@ -307,6 +345,7 @@ describe("Hall API Tests", function () {
 
             const response = await request(app)
                 .put(`/api/halls/${hallId}`)
+                .set("Authorization", `Bearer ${adminToken}`)
                 .send({ name: "Hall 1" });
 
             expect(response.status).to.equal(409);
@@ -333,7 +372,9 @@ describe("Hall API Tests", function () {
                 };
             };
 
-            const response = await request(app).delete(`/api/halls/${hallId}`);
+            const response = await request(app)
+                .delete(`/api/halls/${hallId}`)
+                .set("Authorization", `Bearer ${adminToken}`);
 
             expect(response.status).to.equal(200);
             expect(response.body.success).to.equal(true);
@@ -355,7 +396,9 @@ describe("Hall API Tests", function () {
                 return null;
             };
 
-            const response = await request(app).delete(`/api/halls/${hallId}`);
+            const response = await request(app)
+                .delete(`/api/halls/${hallId}`)
+                .set("Authorization", `Bearer ${adminToken}`);
 
             expect(response.status).to.equal(200);
             expect(response.body.message).to.equal("Hall is already inactive");
@@ -366,7 +409,9 @@ describe("Hall API Tests", function () {
             const hallId = new mongoose.Types.ObjectId().toString();
             Hall.findById = async () => null;
 
-            const response = await request(app).delete(`/api/halls/${hallId}`);
+            const response = await request(app)
+                .delete(`/api/halls/${hallId}`)
+                .set("Authorization", `Bearer ${adminToken}`);
 
             expect(response.status).to.equal(404);
             expect(response.body.success).to.equal(false);
