@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Button from "../../../components/ui/Button";
 import { getMovieById, getMovies } from "../services/movieService";
@@ -13,7 +13,8 @@ import {
 import "./MovieDetailsPage.css";
 
 function RelatedMovieCard({ movie }) {
-    const [posterFailed, setPosterFailed] = useState(false);
+    const [failedUrl, setFailedUrl] = useState("");
+    const posterFailed = Boolean(movie.posterUrl && failedUrl === movie.posterUrl);
 
     return (
         <Link to={`/movies/${movie._id}`} className="related-movie-card">
@@ -24,7 +25,7 @@ function RelatedMovieCard({ movie }) {
                         alt={movie.title}
                         className="related-movie-poster"
                         loading="lazy"
-                        onError={() => setPosterFailed(true)}
+                        onError={() => setFailedUrl(movie.posterUrl)}
                     />
                 ) : (
                     <div className="related-movie-poster-fallback">
@@ -46,69 +47,103 @@ function RelatedMovieCard({ movie }) {
 
 function MovieDetailsPage() {
     const { id } = useParams();
-    const [movie, setMovie] = useState(null);
-    const [relatedMovies, setRelatedMovies] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-    const [posterFailed, setPosterFailed] = useState(false);
-
-    const loadMovie = useCallback(async () => {
-        if (!id) {
-            setError("Invalid movie ID.");
-            setLoading(false);
-            return;
-        }
-
-        setLoading(true);
-        setError("");
-        setPosterFailed(false);
-
-        try {
-            const data = await getMovieById(id);
-            if (!data) {
-                setError("Movie not found.");
-                setMovie(null);
-            } else {
-                setMovie(data);
-            }
-        } catch (err) {
-            const status = err?.response?.status;
-            if (status === 404 || status === 400) {
-                setError("This movie could not be found or is no longer available.");
-            } else {
-                setError(
-                    err?.response?.data?.message ||
-                    "Failed to load movie details. Please try again."
-                );
-            }
-            setMovie(null);
-        } finally {
-            setLoading(false);
-        }
-    }, [id]);
+    const [movieState, setMovieState] = useState({
+        id: null,
+        data: null,
+        error: "",
+        loading: true
+    });
+    const [relatedState, setRelatedState] = useState({
+        forMovieId: null,
+        items: []
+    });
+    const [failedPosterUrl, setFailedPosterUrl] = useState("");
+    const [refreshKey, setRefreshKey] = useState(0);
 
     useEffect(() => {
         window.scrollTo({ top: 0, behavior: "smooth" });
-        loadMovie();
-    }, [loadMovie]);
 
-    useEffect(() => {
-        if (!movie) {
-            setRelatedMovies([]);
+        if (!id) {
             return;
         }
 
         let cancelled = false;
+        const controller = new AbortController();
+
+        const fetchMovie = async () => {
+            try {
+                const data = await getMovieById(id, { signal: controller.signal });
+                if (!cancelled) {
+                    if (!data) {
+                        setMovieState({
+                            id,
+                            data: null,
+                            error: "Movie not found.",
+                            loading: false
+                        });
+                    } else {
+                        setMovieState({
+                            id,
+                            data,
+                            error: "",
+                            loading: false
+                        });
+                    }
+                }
+            } catch (err) {
+                if (!cancelled && err?.code !== "ERR_CANCELED") {
+                    const status = err?.response?.status;
+                    const message =
+                        status === 404 || status === 400
+                            ? "This movie could not be found or is no longer available."
+                            : err?.response?.data?.message ||
+                              "Failed to load movie details. Please try again.";
+                    setMovieState({
+                        id,
+                        data: null,
+                        error: message,
+                        loading: false
+                    });
+                }
+            }
+        };
+
+        fetchMovie();
+
+        return () => {
+            cancelled = true;
+            controller.abort();
+        };
+    }, [id, refreshKey]);
+
+    const isCurrentId = movieState.id === id;
+    const loading = Boolean(id) && (!isCurrentId || movieState.loading);
+    const movie = isCurrentId ? movieState.data : null;
+    const error = !id ? "Invalid movie ID." : isCurrentId ? movieState.error : "";
+
+    useEffect(() => {
+        if (!movie) {
+            return;
+        }
+
+        let cancelled = false;
+        const controller = new AbortController();
 
         const loadRelated = async () => {
             try {
-                const list = await getMovies({ status: "", genre: "", search: "" });
+                const list = await getMovies(
+                    { status: "", genre: "", search: "" },
+                    { signal: controller.signal }
+                );
                 if (!cancelled) {
-                    setRelatedMovies(pickRelatedMovies(movie, list, 4));
+                    setRelatedState({
+                        forMovieId: movie._id,
+                        items: pickRelatedMovies(movie, list, 4)
+                    });
                 }
-            } catch {
-                if (!cancelled) {
-                    setRelatedMovies([]);
+            } catch (err) {
+                if (!cancelled && err?.code !== "ERR_CANCELED") {
+                    setRelatedState({ forMovieId: movie._id, items: [] });
                 }
             }
         };
@@ -117,9 +152,23 @@ function MovieDetailsPage() {
 
         return () => {
             cancelled = true;
+            controller.abort();
         };
     }, [movie]);
 
+    const handleRetry = () => {
+        setMovieState({
+            id,
+            data: null,
+            error: "",
+            loading: true
+        });
+        setRefreshKey((prev) => prev + 1);
+    };
+
+    const relatedMovies =
+        movie && relatedState.forMovieId === movie._id ? relatedState.items : [];
+    const posterFailed = Boolean(movie?.posterUrl && failedPosterUrl === movie.posterUrl);
     const hasTrailerLink = isValidHttpUrl(movie?.trailerUrl);
     const youtubeEmbedUrl = getYouTubeEmbedUrl(movie?.trailerUrl);
     const isInactive = movie?.status === "inactive";
@@ -142,7 +191,7 @@ function MovieDetailsPage() {
                 <div className="movie-details-state movie-details-state-error" role="alert">
                     <span>{error}</span>
                     <div className="movie-details-state-actions">
-                        <Button variant="secondary" onClick={loadMovie}>
+                        <Button variant="secondary" onClick={handleRetry}>
                             Try Again
                         </Button>
                         <Link
@@ -164,7 +213,7 @@ function MovieDetailsPage() {
                                     src={movie.posterUrl}
                                     alt={movie.title}
                                     className="movie-details-poster"
-                                    onError={() => setPosterFailed(true)}
+                                    onError={() => setFailedPosterUrl(movie.posterUrl)}
                                 />
                             ) : (
                                 <div className="movie-details-poster-fallback">
