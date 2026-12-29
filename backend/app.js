@@ -5,7 +5,23 @@ const cors = require("cors");
 const movieRoutes = require("./routes/movieRoutes");
 const cinemaRoutes = require("./routes/cinemaRoutes");
 const hallRoutes = require("./routes/hallRoutes");
+const {
+    createBookingService
+} = require("./services/bookingService");
 
+const {
+    createBookingRoutes
+} = require("./routes/bookingRoutes");
+
+const bookingRepository = require("./repositories/bookingRepository");
+
+const {
+    requireAuth
+} = require("./middleware/auth");
+
+const bookingService = createBookingService(
+    bookingRepository
+);
 const app = express();
 
 const CLIENT_URL =
@@ -35,7 +51,13 @@ app.use("/api/users", require("./routes/userRoutes"));
 app.use("/api/movies", movieRoutes);
 app.use("/api/cinemas", cinemaRoutes);
 app.use("/api/halls", hallRoutes);
-
+app.use(
+    "/api/bookings",
+    createBookingRoutes({
+        bookingService,
+        authenticate: requireAuth
+    })
+);
 app.use(require("./middleware/errorHandler"));
 
 module.exports = app;
