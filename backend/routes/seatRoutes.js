@@ -1,3 +1,4 @@
+
 const express = require("express");
 
 const {
@@ -14,25 +15,12 @@ const {
     releaseSelectedSeats
 } = require("../controllers/seatReservationController");
 
+const {
+    requireAuth,
+    requireRole
+} = require("../middleware/auth");
+
 const router = express.Router();
-
-// Temporary protection until admin authentication is integrated
-const requireAdmin = (req, res) => {
-    return res.status(503).json({
-        success: false,
-        message: "Admin authentication is not configured",
-        errors: []
-    });
-};
-
-// Temporary protection until customer authentication is integrated
-const requireCustomerAuth = (req, res) => {
-    return res.status(503).json({
-        success: false,
-        message: "Customer authentication is not configured",
-        errors: []
-    });
-};
 
 // Public routes
 router.get("/hall/:hallId", getSeatsByHall);
@@ -42,23 +30,46 @@ router.get(
     getSeatsByShowtime
 );
 
-// Protected reservation routes
+// Protected customer reservation routes
 router.post(
     "/hold",
-    requireCustomerAuth,
+    requireAuth,
     holdSelectedSeats
 );
 
 router.post(
     "/release",
-    requireCustomerAuth,
+    requireAuth,
     releaseSelectedSeats
 );
 
-// Admin routes
-router.get("/:id", requireAdmin, getSeatById);
-router.post("/", requireAdmin, createSeat);
-router.put("/:id", requireAdmin, updateSeat);
-router.delete("/:id", requireAdmin, deleteSeat);
+// Admin-only routes
+router.get(
+    "/:id",
+    requireAuth,
+    requireRole("admin"),
+    getSeatById
+);
+
+router.post(
+    "/",
+    requireAuth,
+    requireRole("admin"),
+    createSeat
+);
+
+router.put(
+    "/:id",
+    requireAuth,
+    requireRole("admin"),
+    updateSeat
+);
+
+router.delete(
+    "/:id",
+    requireAuth,
+    requireRole("admin"),
+    deleteSeat
+);
 
 module.exports = router;

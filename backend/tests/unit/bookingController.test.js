@@ -17,13 +17,38 @@ describe("Booking Controller", function () {
     let req;
     let res;
     let controller;
+    let emittedEvents;
 
     beforeEach(function () {
+        emittedEvents = [];
         req = {
             user: { id: userId },
             body: {
                 showtimeId,
                 seatIds: [seatId]
+            }
+        };
+
+        req.app = {
+            get(name) {
+
+                assert.equal(name, "io");
+
+                return {
+                    to(room) {
+
+                        return {
+                            emit(event, payload) {
+
+                                emittedEvents.push({
+                                    room,
+                                    event,
+                                    payload
+                                });
+                            }
+                        };
+                    }
+                };
             }
         };
 
@@ -139,5 +164,176 @@ describe("Booking Controller", function () {
             res.responseBody.message,
             "Internal server error"
         );
+    });
+
+    describe("Real-time booking notifications", function () {
+
+        function assertNotifications(action, reason) {
+
+            assert.deepEqual(emittedEvents, [
+                {
+                    room: `showtime:${showtimeId}`,
+                    event: `booking:${action}`,
+                    payload: {
+                        showtimeId,
+                        action
+                    }
+                },
+                {
+                    room: `showtime:${showtimeId}`,
+                    event: "seats:updated",
+                    payload: {
+                        showtimeId,
+                        reason
+                    }
+                }
+            ]);
+        }
+
+        it("should broadcast after successful booking creation", async function () {
+
+            await controller.createBooking(req, res);
+
+            assert.equal(res.statusCode, 201);
+
+            assertNotifications(
+                "created",
+                "booking-created"
+            );
+        });
+
+        it("should broadcast after successful booking confirmation", async function () {
+
+            req.user.role = "admin";
+
+            req.params = {
+                id: new mongoose.Types.ObjectId().toString()
+            };
+
+            req.body = {
+                bookingStatus: "confirmed",
+                paymentStatus: "paid"
+            };
+
+            controller = createBookingController({
+                updateBooking: async () => ({
+                    showtimeId,
+                    bookingStatus: "confirmed",
+                    paymentStatus: "paid"
+                })
+            });
+
+            await controller.updateBooking(req, res);
+
+            assert.equal(res.statusCode, 200);
+
+            assertNotifications(
+                "confirmed",
+                "booking-confirmed"
+            );
+        });
+
+        it("should broadcast after successful booking cancellation", async function () {
+
+            req.params = {
+                id: new mongoose.Types.ObjectId().toString()
+            };
+
+            controller = createBookingController({
+                cancelBooking: async () => ({
+                    showtimeId,
+                    bookingStatus: "cancelled"
+                })
+            });
+
+            await controller.cancelBooking(req, res);
+
+            assert.equal(res.statusCode, 200);
+
+            assertNotifications(
+                "cancelled",
+                "release"
+            );
+        });
+
+        it("should not broadcast when booking creation fails", async function () {
+
+            controller = createBookingController({
+                createBooking: async () => {
+
+                    throw new BookingError(
+                        "Seat already reserved",
+                        409
+                    );
+                }
+            });
+
+            await controller.createBooking(req, res);
+
+            assert.equal(res.statusCode, 409);
+            assert.equal(emittedEvents.length, 0);
+        });
+
+        it("should not broadcast when booking confirmation fails", async function () {
+
+            req.user.role = "admin";
+
+            req.params = {
+                id: new mongoose.Types.ObjectId().toString()
+            };
+
+            controller = createBookingController({
+                updateBooking: async () => {
+
+                    throw new BookingError(
+                        "Booking cannot be confirmed",
+                        409
+                    );
+                }
+            });
+
+            await controller.updateBooking(req, res);
+
+            assert.equal(res.statusCode, 409);
+            assert.equal(emittedEvents.length, 0);
+        });
+
+        it("should not broadcast when booking cancellation fails", async function () {
+
+            req.params = {
+                id: new mongoose.Types.ObjectId().toString()
+            };
+
+            controller = createBookingController({
+                cancelBooking: async () => {
+
+                    throw new BookingError(
+                        "Booking cannot be cancelled",
+                        409
+                    );
+                }
+            });
+
+            await controller.cancelBooking(req, res);
+
+            assert.equal(res.statusCode, 409);
+            assert.equal(emittedEvents.length, 0);
+        });
+
+        it("should preserve successful booking response when socket broadcast fails", async function () {
+
+            req.app.get = () => ({
+                to() {
+                    throw new Error(
+                        "Simulated socket failure"
+                    );
+                }
+            });
+
+            await controller.createBooking(req, res);
+
+            assert.equal(res.statusCode, 201);
+            assert.equal(res.responseBody.success, true);
+        });
     });
 });

@@ -378,7 +378,13 @@ test("handles join acknowledgement timeout", async t => {
     assert.equal(context.fetchCalls.length, 1);
 });
 
-for (const reason of ["hold", "release", "expiry"]) {
+for (const reason of [
+    "hold",
+    "release",
+    "expiry",
+    "booking-created",
+    "booking-confirmed"
+]) {
     test(`refreshes availability after ${reason} event`, async t => {
         const context = setup(t);
 
@@ -847,4 +853,85 @@ test("cancels pending refresh on disconnect", async t => {
     await flush();
 
     assert.equal(context.availability.length, 0);
+});
+
+test("ignores booking updates from other showtimes", async t => {
+
+    const context = setup(t);
+
+    await flush();
+
+    for (const reason of [
+        "booking-created",
+        "booking-confirmed"
+    ]) {
+
+        context.socketClient.trigger(
+            "seats:updated",
+            {
+                showtimeId: OTHER_SHOWTIME_ID,
+                reason
+            }
+        );
+    }
+
+    await flush();
+
+    assert.equal(context.fetchCalls.length, 1);
+    assert.equal(context.availability.length, 1);
+});
+
+test("handles rapid booking updates without stale availability", async t => {
+
+    const pending = [];
+    const signals = [];
+
+    const context = setup(t, {
+
+        fetchAvailability: (id, config) => {
+
+            signals.push(config.signal);
+
+            const request = deferred();
+
+            pending.push(request);
+
+            return request.promise;
+        }
+    });
+
+    await flush();
+
+    context.socketClient.trigger(
+        "seats:updated",
+        {
+            showtimeId: SHOWTIME_ID,
+            reason: "booking-created"
+        }
+    );
+
+    context.socketClient.trigger(
+        "seats:updated",
+        {
+            showtimeId: SHOWTIME_ID,
+            reason: "booking-confirmed"
+        }
+    );
+
+    assert.equal(pending.length, 3);
+
+    assert.equal(signals[0].aborted, true);
+    assert.equal(signals[1].aborted, true);
+    assert.equal(signals[2].aborted, false);
+
+    pending[2].resolve({ version: "confirmed" });
+    pending[1].resolve({ version: "created" });
+    pending[0].resolve({ version: "initial" });
+
+    await flush();
+
+    assert.deepEqual(
+        context.availability,
+        [{ version: "confirmed" }]
+    );
 });

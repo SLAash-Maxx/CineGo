@@ -1,4 +1,4 @@
-const assert = require("node:assert/strict");
+﻿const assert = require("node:assert/strict");
 const express = require("express");
 const request = require("supertest");
 const seatRoutes = require("../../routes/seatRoutes");
@@ -19,7 +19,7 @@ describe("CineGo Seat API", () => {
         assert.equal(response.body.message, "Invalid hall ID");
     });
 
-    it("should block seat creation without admin setup", async () => {
+    it("should reject seat creation without authentication", async () => {
         const response = await request(app)
             .post("/api/seats")
             .send({
@@ -29,34 +29,34 @@ describe("CineGo Seat API", () => {
                 status: "active"
             });
 
-        assert.equal(response.status, 503);
+        assert.equal(response.status, 401);
         assert.equal(response.body.success, false);
     });
 
-    it("should block admin seat retrieval without admin setup", async () => {
+    it("should reject seat retrieval without authentication", async () => {
         const response = await request(app)
             .get("/api/seats/507f1f77bcf86cd799439011");
 
-        assert.equal(response.status, 503);
+        assert.equal(response.status, 401);
         assert.equal(response.body.success, false);
     });
 
-    it("should block seat updates without admin setup", async () => {
+    it("should reject seat updates without authentication", async () => {
         const response = await request(app)
             .put("/api/seats/507f1f77bcf86cd799439011")
             .send({
                 seatType: "premium"
             });
 
-        assert.equal(response.status, 503);
+        assert.equal(response.status, 401);
         assert.equal(response.body.success, false);
     });
 
-    it("should block seat deletion without admin setup", async () => {
+    it("should reject seat deletion without authentication", async () => {
         const response = await request(app)
             .delete("/api/seats/507f1f77bcf86cd799439011");
 
-        assert.equal(response.status, 503);
+        assert.equal(response.status, 401);
         assert.equal(response.body.success, false);
     });
 
