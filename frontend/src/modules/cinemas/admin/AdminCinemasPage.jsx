@@ -1,10 +1,27 @@
-import { useEffect, useMemo, useState } from "react";
-import { Building2, Pencil, Plus, RefreshCw, Search, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+    Building2,
+    DoorOpen,
+    Pencil,
+    Plus,
+    PowerOff,
+    RefreshCw,
+    RotateCcw,
+    Search,
+    X
+} from "lucide-react";
 import Button from "../../../components/ui/Button";
 import DataTable from "../../../components/ui/DataTable";
 import Input from "../../../components/ui/Input";
+import AdminHallListPanel from "../components/AdminHallListPanel";
 import CinemaFormModal from "../components/CinemaFormModal";
-import { extractApiError, getCinemas } from "../services/cinemaService";
+import ConfirmDeactivateModal from "../components/ConfirmDeactivateModal";
+import {
+    deactivateCinema,
+    extractApiError,
+    getCinemas,
+    updateCinema
+} from "../services/cinemaService";
 import "./AdminCinemasPage.css";
 
 function AdminCinemasPage() {
@@ -21,12 +38,17 @@ function AdminCinemasPage() {
         status: "all"
     });
     const [reloadTick, setReloadTick] = useState(0);
+    const [selectedCinemaId, setSelectedCinemaId] = useState("");
     const [formState, setFormState] = useState({
         open: false,
         mode: "create",
         cinema: null,
         sessionKey: 0
     });
+    const [deactivateTarget, setDeactivateTarget] = useState(null);
+    const [deactivating, setDeactivating] = useState(false);
+    const [deactivateError, setDeactivateError] = useState("");
+    const [reactivatingId, setReactivatingId] = useState("");
 
     useEffect(() => {
         let cancelled = false;
@@ -57,11 +79,11 @@ function AdminCinemasPage() {
         };
     }, [activeQuery, reloadTick]);
 
-    const triggerRefresh = () => {
+    const triggerRefresh = useCallback(() => {
         setLoading(true);
         setError("");
         setReloadTick((prev) => prev + 1);
-    };
+    }, []);
 
     const handleOpenCreate = () => {
         setFormState((prev) => ({
@@ -72,14 +94,14 @@ function AdminCinemasPage() {
         }));
     };
 
-    const handleOpenEdit = (cinema) => {
+    const handleOpenEdit = useCallback((cinema) => {
         setFormState((prev) => ({
             open: true,
             mode: "edit",
             cinema,
             sessionKey: prev.sessionKey + 1
         }));
-    };
+    }, []);
 
     const handleCloseModal = () => {
         setFormState((prev) => ({ ...prev, open: false }));
@@ -94,6 +116,66 @@ function AdminCinemasPage() {
         );
         triggerRefresh();
     };
+
+    const handleRequestDeactivate = useCallback((cinema) => {
+        setDeactivateError("");
+        setDeactivateTarget(cinema);
+    }, []);
+
+    const handleCloseDeactivate = () => {
+        if (!deactivating) {
+            setDeactivateTarget(null);
+            setDeactivateError("");
+        }
+    };
+
+    const handleConfirmDeactivate = async () => {
+        if (!deactivateTarget) return;
+
+        setDeactivating(true);
+        setDeactivateError("");
+
+        try {
+            await deactivateCinema(deactivateTarget._id);
+            const label = deactivateTarget.name
+                ? `"${deactivateTarget.name}"`
+                : "Cinema branch";
+            setStatusMessage(`${label} deactivated successfully.`);
+            setDeactivateTarget(null);
+            triggerRefresh();
+        } catch (err) {
+            setDeactivateError(
+                extractApiError(err, "Failed to deactivate cinema branch.")
+            );
+        } finally {
+            setDeactivating(false);
+        }
+    };
+
+    const handleViewHalls = useCallback((cinema) => {
+        setSelectedCinemaId(cinema._id);
+        const section = document.getElementById("admin-halls-section");
+        if (section) {
+            section.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+    }, []);
+
+    const handleReactivateCinema = useCallback(async (cinema) => {
+        setReactivatingId(cinema._id);
+        setError("");
+
+        try {
+            await updateCinema(cinema._id, { status: "active" });
+            setStatusMessage(`"${cinema.name}" reactivated successfully.`);
+            triggerRefresh();
+        } catch (err) {
+            setError(
+                extractApiError(err, `Failed to reactivate "${cinema.name}".`)
+            );
+        } finally {
+            setReactivatingId("");
+        }
+    }, [triggerRefresh]);
 
     const handleSearchSubmit = (event) => {
         event.preventDefault();
@@ -183,6 +265,16 @@ function AdminCinemasPage() {
                 render: (row) => (
                     <div className="cg-row-actions">
                         <Button
+                            variant="secondary"
+                            className="cg-row-action-btn"
+                            onClick={() => handleViewHalls(row)}
+                            aria-label={`View halls for ${row.name}`}
+                        >
+                            <DoorOpen size={14} aria-hidden="true" />
+                            <span>Halls</span>
+                        </Button>
+
+                        <Button
                             variant="outline"
                             className="cg-row-action-btn"
                             onClick={() => handleOpenEdit(row)}
@@ -191,11 +283,44 @@ function AdminCinemasPage() {
                             <Pencil size={14} aria-hidden="true" />
                             <span>Edit</span>
                         </Button>
+
+                        {row.status === "active" ? (
+                            <Button
+                                variant="danger"
+                                className="cg-row-action-btn"
+                                onClick={() => handleRequestDeactivate(row)}
+                                aria-label={`Deactivate ${row.name}`}
+                            >
+                                <PowerOff size={14} aria-hidden="true" />
+                                <span>Deactivate</span>
+                            </Button>
+                        ) : (
+                            <Button
+                                variant="secondary"
+                                className="cg-row-action-btn"
+                                onClick={() => handleReactivateCinema(row)}
+                                disabled={reactivatingId === row._id}
+                                aria-label={`Reactivate ${row.name}`}
+                            >
+                                <RotateCcw size={14} aria-hidden="true" />
+                                <span>
+                                    {reactivatingId === row._id
+                                        ? "Activating..."
+                                        : "Activate"}
+                                </span>
+                            </Button>
+                        )}
                     </div>
                 )
             }
         ],
-        []
+        [
+            handleViewHalls,
+            handleOpenEdit,
+            handleRequestDeactivate,
+            handleReactivateCinema,
+            reactivatingId
+        ]
     );
 
     return (
@@ -332,6 +457,12 @@ function AdminCinemasPage() {
                 <DataTable columns={columns} rows={cinemas} />
             )}
 
+            <AdminHallListPanel
+                cinemas={cinemas}
+                selectedCinemaId={selectedCinemaId}
+                onSelectCinema={setSelectedCinemaId}
+            />
+
             <CinemaFormModal
                 key={`${formState.mode}-${formState.cinema?._id || "new"}-${formState.sessionKey}`}
                 open={formState.open}
@@ -339,6 +470,18 @@ function AdminCinemasPage() {
                 initialData={formState.cinema}
                 onClose={handleCloseModal}
                 onSaved={handleCinemaSaved}
+            />
+
+            <ConfirmDeactivateModal
+                open={Boolean(deactivateTarget)}
+                title="Deactivate Cinema Branch"
+                itemName={deactivateTarget?.name || ""}
+                description="This sets the cinema branch to inactive instead of deleting it, preserving existing halls, showtimes, and booking history."
+                confirmLabel="Deactivate Cinema"
+                submitting={deactivating}
+                error={deactivateError}
+                onConfirm={handleConfirmDeactivate}
+                onClose={handleCloseDeactivate}
             />
         </section>
     );

@@ -1,0 +1,55 @@
+.cg-hall-form {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.cg-hall-form-error {
+    background: rgba(239, 68, 68, 0.14);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    color: #FCA5A5;
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    margin-bottom: 14px;
+}
+
+.cg-hall-form-select-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.cg-hall-form-select-group label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+}
+
+.cg-hall-form-select {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--background);
+    color: var(--text);
+    outline: none;
+}
+
+.cg-hall-form-select:focus {
+    border-color: var(--primary);
+}
+
+.cg-hall-capacity-note {
+    margin: 0 0 12px;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.cg-hall-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 4px;
+}

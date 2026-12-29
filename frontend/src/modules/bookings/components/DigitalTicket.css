@@ -1,0 +1,182 @@
+.bk-ticket {
+    width: 100%;
+    max-width: 650px;
+    margin: 0 auto;
+    background: #161922;
+    border: 1px solid #292D38;
+    border-radius: 18px;
+    overflow: hidden;
+    color: #FFFFFF;
+}
+
+.bk-ticket-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 22px 26px;
+    background: #E50914;
+}
+
+.bk-ticket-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.bk-ticket-brand h2 {
+    margin: 0;
+    font-size: 24px;
+}
+
+.bk-ticket-badge {
+    padding: 7px 12px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.18);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.bk-ticket-body {
+    padding: 26px;
+}
+
+.bk-ticket-movie {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid #292D38;
+}
+
+.bk-ticket-movie svg {
+    color: #E50914;
+    flex-shrink: 0;
+}
+
+.bk-ticket-movie h2 {
+    margin: 0 0 6px;
+    font-size: 26px;
+}
+
+.bk-ticket p {
+    margin: 5px 0 0;
+    color: #9CA3AF;
+    font-size: 14px;
+}
+
+.bk-ticket-details {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    padding: 26px 0;
+}
+
+.bk-ticket-detail {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.bk-ticket-detail svg {
+    color: #9CA3AF;
+    flex-shrink: 0;
+}
+
+.bk-ticket small {
+    display: block;
+    margin-bottom: 7px;
+    color: #9CA3AF;
+    font-size: 12px;
+}
+
+.bk-ticket-detail strong {
+    font-size: 15px;
+}
+
+.bk-ticket-seats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.bk-ticket-seats span {
+    padding: 7px 12px;
+    background: rgba(229, 9, 20, 0.12);
+    border: 1px solid #E50914;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.bk-ticket-payment {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px;
+    background: #101218;
+    border-radius: 12px;
+}
+
+.bk-ticket-payment h2 {
+    margin: 0;
+    font-size: 24px;
+}
+
+.bk-ticket-payment > span {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #22C55E;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.bk-ticket-footer {
+    padding: 24px 26px;
+    border-top: 2px dashed #414552;
+    text-align: center;
+    background: #101218;
+    overflow-wrap: anywhere;
+}
+
+.bk-ticket-footer strong {
+    display: block;
+    margin-bottom: 20px;
+    font-size: 14px;
+    letter-spacing: 1px;
+}
+
+.bk-ticket-disclaimer {
+    margin-top: 20px;
+    padding: 12px;
+    border-radius: 8px;
+    background: rgba(245, 158, 11, 0.08);
+    color: #F59E0B;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+@media (max-width: 480px) {
+    .bk-ticket-header,
+    .bk-ticket-body,
+    .bk-ticket-footer {
+        padding: 18px;
+    }
+
+    .bk-ticket-details {
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+
+    .bk-ticket-payment {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .bk-ticket-movie h2 {
+        font-size: 22px;
+    }
+}

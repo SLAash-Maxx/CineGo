@@ -1,7 +1,9 @@
 const request = require("supertest");
 const mongoose = require("mongoose");
+const jwt = require("jsonwebtoken");
 const app = require("../../app");
 const Cinema = require("../../models/Cinema");
+const User = require("../../models/User");
 
 describe("Cinema API Tests", function () {
     let expect;
@@ -9,6 +11,10 @@ describe("Cinema API Tests", function () {
     let originalFindById;
     let originalCreate;
     let originalFindByIdAndUpdate;
+    let originalUserFindById;
+    let originalJwtSecret;
+    let adminToken;
+    const adminId = new mongoose.Types.ObjectId().toString();
 
     before(async function () {
         ({ expect } = await import("chai"));
@@ -16,6 +22,21 @@ describe("Cinema API Tests", function () {
         originalFindById = Cinema.findById;
         originalCreate = Cinema.create;
         originalFindByIdAndUpdate = Cinema.findByIdAndUpdate;
+        originalUserFindById = User.findById;
+        originalJwtSecret = process.env.JWT_SECRET;
+        process.env.JWT_SECRET = process.env.JWT_SECRET || "cinego-test-secret";
+        adminToken = jwt.sign(
+            { sub: adminId, role: "admin" },
+            process.env.JWT_SECRET,
+            { algorithm: "HS256", expiresIn: "1h" }
+        );
+    });
+
+    beforeEach(function () {
+        User.findById = async (id) =>
+            String(id) === adminId
+                ? { id: adminId, _id: adminId, role: "admin", status: "active" }
+                : null;
     });
 
     afterEach(function () {
@@ -23,6 +44,15 @@ describe("Cinema API Tests", function () {
         Cinema.findById = originalFindById;
         Cinema.create = originalCreate;
         Cinema.findByIdAndUpdate = originalFindByIdAndUpdate;
+        User.findById = originalUserFindById;
+    });
+
+    after(function () {
+        if (originalJwtSecret === undefined) {
+            delete process.env.JWT_SECRET;
+        } else {
+            process.env.JWT_SECRET = originalJwtSecret;
+        }
     });
 
     describe("GET /api/cinemas", function () {
@@ -142,6 +172,7 @@ describe("Cinema API Tests", function () {
 
             const response = await request(app)
                 .post("/api/cinemas")
+                .set("Authorization", `Bearer ${adminToken}`)
                 .send({
                     name: "CineGo Negombo",
                     location: "Negombo",
@@ -161,6 +192,7 @@ describe("Cinema API Tests", function () {
         it("should return HTTP 400 with field errors when required fields are missing or invalid", async function () {
             const response = await request(app)
                 .post("/api/cinemas")
+                .set("Authorization", `Bearer ${adminToken}`)
                 .send({
                     name: "A",
                     contactNumber: "bad-phone"
@@ -179,6 +211,7 @@ describe("Cinema API Tests", function () {
 
             const response = await request(app)
                 .post("/api/cinemas")
+                .set("Authorization", `Bearer ${adminToken}`)
                 .send({
                     name: "CineGo Matara",
                     location: "Matara",
@@ -197,6 +230,7 @@ describe("Cinema API Tests", function () {
         it("should return HTTP 400 for an invalid ObjectId", async function () {
             const response = await request(app)
                 .put("/api/cinemas/invalid-id")
+                .set("Authorization", `Bearer ${adminToken}`)
                 .send({ name: "CineGo Updated" });
 
             expect(response.status).to.equal(400);
@@ -208,6 +242,7 @@ describe("Cinema API Tests", function () {
             const cinemaId = new mongoose.Types.ObjectId().toString();
             const response = await request(app)
                 .put(`/api/cinemas/${cinemaId}`)
+                .set("Authorization", `Bearer ${adminToken}`)
                 .send({ role: "admin", unexpected: true });
 
             expect(response.status).to.equal(400);
@@ -219,6 +254,7 @@ describe("Cinema API Tests", function () {
             const cinemaId = new mongoose.Types.ObjectId().toString();
             const response = await request(app)
                 .put(`/api/cinemas/${cinemaId}`)
+                .set("Authorization", `Bearer ${adminToken}`)
                 .send({ contactNumber: "invalid", status: "closed" });
 
             expect(response.status).to.equal(400);
@@ -233,6 +269,7 @@ describe("Cinema API Tests", function () {
 
             const response = await request(app)
                 .put(`/api/cinemas/${missingId}`)
+                .set("Authorization", `Bearer ${adminToken}`)
                 .send({ name: "CineGo Updated" });
 
             expect(response.status).to.equal(404);
@@ -258,6 +295,7 @@ describe("Cinema API Tests", function () {
 
             const response = await request(app)
                 .put(`/api/cinemas/${cinemaId}`)
+                .set("Authorization", `Bearer ${adminToken}`)
                 .send({
                     name: "CineGo Colombo Flagship",
                     isAdmin: true
@@ -279,6 +317,7 @@ describe("Cinema API Tests", function () {
 
             const response = await request(app)
                 .put(`/api/cinemas/${cinemaId}`)
+                .set("Authorization", `Bearer ${adminToken}`)
                 .send({ location: "Gampaha" });
 
             expect(response.status).to.equal(500);
@@ -290,7 +329,9 @@ describe("Cinema API Tests", function () {
 
     describe("DELETE /api/cinemas/:id", function () {
         it("should return HTTP 400 for an invalid ObjectId", async function () {
-            const response = await request(app).delete("/api/cinemas/invalid-id");
+            const response = await request(app)
+                .delete("/api/cinemas/invalid-id")
+                .set("Authorization", `Bearer ${adminToken}`);
 
             expect(response.status).to.equal(400);
             expect(response.body.success).to.equal(false);
@@ -301,7 +342,9 @@ describe("Cinema API Tests", function () {
             const missingId = new mongoose.Types.ObjectId().toString();
             Cinema.findById = async () => null;
 
-            const response = await request(app).delete(`/api/cinemas/${missingId}`);
+            const response = await request(app)
+                .delete(`/api/cinemas/${missingId}`)
+                .set("Authorization", `Bearer ${adminToken}`);
 
             expect(response.status).to.equal(404);
             expect(response.body.success).to.equal(false);
@@ -326,7 +369,9 @@ describe("Cinema API Tests", function () {
                 };
             };
 
-            const response = await request(app).delete(`/api/cinemas/${cinemaId}`);
+            const response = await request(app)
+                .delete(`/api/cinemas/${cinemaId}`)
+                .set("Authorization", `Bearer ${adminToken}`);
 
             expect(response.status).to.equal(200);
             expect(response.body.success).to.equal(true);
@@ -349,7 +394,9 @@ describe("Cinema API Tests", function () {
                 return null;
             };
 
-            const response = await request(app).delete(`/api/cinemas/${cinemaId}`);
+            const response = await request(app)
+                .delete(`/api/cinemas/${cinemaId}`)
+                .set("Authorization", `Bearer ${adminToken}`);
 
             expect(response.status).to.equal(200);
             expect(response.body.success).to.equal(true);
@@ -363,7 +410,9 @@ describe("Cinema API Tests", function () {
                 throw new Error("Sensitive deactivate failure");
             };
 
-            const response = await request(app).delete(`/api/cinemas/${cinemaId}`);
+            const response = await request(app)
+                .delete(`/api/cinemas/${cinemaId}`)
+                .set("Authorization", `Bearer ${adminToken}`);
 
             expect(response.status).to.equal(500);
             expect(response.body.success).to.equal(false);

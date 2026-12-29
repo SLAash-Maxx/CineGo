@@ -1,0 +1,118 @@
+.seat-record-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.seat-record-icon {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px;
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.seat-record-icon svg {
+    color: var(--text-secondary);
+}
+
+.seat-record-icon strong {
+    font-size: 24px;
+}
+
+.seat-record-details {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin: 0;
+}
+
+.seat-record-details > div {
+    padding: 14px;
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.seat-record-details dt {
+    color: var(--text-secondary);
+    font-size: 12px;
+    margin-bottom: 6px;
+}
+
+.seat-record-details dd {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    text-transform: capitalize;
+}
+
+.seat-record-active {
+    color: var(--success);
+}
+
+.seat-record-unavailable {
+    color: var(--danger);
+}
+
+.seat-record-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.seat-record-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.seat-record-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.seat-record-form input,
+.seat-record-form select {
+    min-height: 42px;
+    background: var(--background);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font: inherit;
+    box-sizing: border-box;
+}
+
+.seat-record-form input[readonly] {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.seat-record-form small {
+    color: var(--danger);
+    font-size: 12px;
+}
+
+.seat-record-note {
+    color: var(--text-secondary);
+    font-size: 13px;
+    margin: 0;
+    line-height: 1.5;
+}
+
+.seat-record-delete {
+    color: var(--danger);
+    border-color: var(--danger);
+}
+
+.seat-record-confirmation {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}

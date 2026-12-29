@@ -1,0 +1,112 @@
+.seat-hold-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 16px 0;
+}
+
+.seat-hold-button,
+.seat-release-button {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 14px 18px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.seat-hold-button {
+    background: var(--primary, #e50914);
+    color: #ffffff;
+    border: 1px solid transparent;
+}
+
+.seat-hold-button:not(:disabled):hover {
+    background: #c20812;
+}
+
+.seat-release-button {
+    background: transparent;
+    border: 1px solid #b91c1c;
+    color: #fca5a5;
+}
+
+.seat-release-button:not(:disabled):hover {
+    background: rgba(239, 68, 68, 0.12);
+}
+
+.seat-hold-button:disabled,
+.seat-release-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.seat-hold-button:focus-visible,
+.seat-release-button:focus-visible {
+    outline: 3px solid white;
+    outline-offset: 3px;
+}
+
+.seat-hold-timer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 18px;
+    border-radius: 10px;
+    background: rgba(34, 197, 94, 0.08);
+    border: 1px solid #166534;
+    color: #4ade80;
+}
+
+.seat-hold-timer > div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.seat-hold-timer span {
+    font-size: 13px;
+}
+
+.seat-hold-timer strong {
+    font-size: 30px;
+    letter-spacing: 2px;
+    font-variant-numeric: tabular-nums;
+}
+
+.seat-hold-warning {
+    background: rgba(239, 68, 68, 0.1);
+    border-color: #b91c1c;
+    color: #f87171;
+}
+
+.seat-hold-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid #b91c1c;
+    border-radius: 8px;
+    background: rgba(239, 68, 68, 0.1);
+    color: #fca5a5;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.seat-hold-error svg {
+    flex-shrink: 0;
+}
+
+.seat-hold-message {
+    margin: 0;
+    color: var(--text-secondary, #9ca3af);
+    font-size: 13px;
+    line-height: 1.6;
+}
