@@ -3,7 +3,10 @@ const mongoose = require("mongoose");
 const Booking = require("../models/Booking");
 const SeatReservation = require("../models/SeatReservation");
 
-async function expirePendingBookings(now = new Date()) {
+async function expirePendingBookings(
+    now = new Date(),
+    { onExpired = () => {} } = {}
+) {
 
     if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
         throw new TypeError("Invalid expiry reference time");
@@ -64,6 +67,15 @@ async function expirePendingBookings(now = new Date()) {
             if (result) {
                 expiredCount++;
                 affectedShowtimes.add(result.showtimeId);
+
+                try {
+                    await onExpired(result.showtimeId);
+                } catch (error) {
+                    console.error(
+                        "Booking expiry notification failed:",
+                        error.message
+                    );
+                }
             }
 
         } finally {

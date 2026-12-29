@@ -51,7 +51,7 @@ const seatExpiryScheduler =
     createSeatExpiryScheduler({ io });
 
 const bookingExpiryScheduler =
-    createBookingExpiryScheduler();
+    createBookingExpiryScheduler({ io });
 
 server.once("close", () => {
     seatExpiryScheduler.stop();

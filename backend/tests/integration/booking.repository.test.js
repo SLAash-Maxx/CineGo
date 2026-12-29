@@ -772,6 +772,171 @@ describeDB("Booking Repository Integration Tests", function () {
             );
         });
 
+        it("should notify only after expiry transaction commits", async function () {
+
+            const booking = await makeExpiredBooking();
+
+            const notifications = [];
+
+            const result = await expirePendingBookings(
+                new Date(),
+                {
+                    onExpired: async id => {
+
+                        const updated = await Booking.findById(
+                            booking._id
+                        );
+
+                        const remaining =
+                            await SeatReservation.countDocuments({
+                                bookingId: booking._id
+                            });
+
+                        notifications.push({
+                            showtimeId: id,
+                            bookingStatus: updated.bookingStatus,
+                            expiresAt: updated.expiresAt,
+                            remaining
+                        });
+                    }
+                }
+            );
+
+            assert.equal(result.expiredCount, 1);
+
+            assert.deepEqual(notifications, [
+                {
+                    showtimeId: String(showtimeId),
+                    bookingStatus: "cancelled",
+                    expiresAt: null,
+                    remaining: 0
+                }
+            ]);
+        });
+
+        it("should not notify when expiry transaction rolls back", async function () {
+
+            const booking = await makeExpiredBooking();
+
+            const notifications = [];
+
+            const originalDeleteMany =
+                SeatReservation.deleteMany;
+
+            try {
+
+                SeatReservation.deleteMany = async function () {
+
+                    throw new Error(
+                        "Simulated expiry transaction failure"
+                    );
+                };
+
+                await assert.rejects(
+                    () => expirePendingBookings(
+                        new Date(),
+                        {
+                            onExpired: id => {
+                                notifications.push(id);
+                            }
+                        }
+                    ),
+                    /Simulated expiry transaction failure/
+                );
+
+            } finally {
+
+                SeatReservation.deleteMany =
+                    originalDeleteMany;
+            }
+
+            assert.equal(notifications.length, 0);
+
+            const updated = await Booking.findById(
+                booking._id
+            );
+
+            assert.equal(updated.bookingStatus, "pending");
+
+            assert.equal(
+                await SeatReservation.countDocuments({
+                    bookingId: booking._id,
+                    status: "held"
+                }),
+                1
+            );
+        });
+
+        it("should notify only once during concurrent expiry cleanup", async function () {
+
+            await makeExpiredBooking();
+
+            const notifications = [];
+
+            const options = {
+                onExpired: id => {
+                    notifications.push(id);
+                }
+            };
+
+            const now = new Date();
+
+            const results = await Promise.all([
+                expirePendingBookings(now, options),
+                expirePendingBookings(now, options)
+            ]);
+
+            const total = results.reduce(
+                (sum, result) => sum + result.expiredCount,
+                0
+            );
+
+            assert.equal(total, 1);
+
+            assert.deepEqual(
+                notifications,
+                [String(showtimeId)]
+            );
+        });
+
+        it("should preserve committed expiry when notification fails", async function () {
+
+            const booking = await makeExpiredBooking();
+
+            let callbackCalls = 0;
+
+            const result = await expirePendingBookings(
+                new Date(),
+                {
+                    onExpired: async () => {
+
+                        callbackCalls++;
+
+                        throw new Error(
+                            "Simulated notification failure"
+                        );
+                    }
+                }
+            );
+
+            assert.equal(callbackCalls, 1);
+            assert.equal(result.expiredCount, 1);
+
+            const updated = await Booking.findById(
+                booking._id
+            );
+
+            assert.equal(updated.bookingStatus, "cancelled");
+            assert.equal(updated.expiresAt, null);
+
+            assert.equal(
+                await SeatReservation.countDocuments({
+                    bookingId: booking._id
+                }),
+                0
+            );
+        });
+
         it("should reject invalid expiry reference times", async function () {
 
             await assert.rejects(
