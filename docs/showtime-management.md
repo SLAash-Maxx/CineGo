@@ -4,12 +4,13 @@ Branch: `feature/showtimes`
 
 ## Scope
 
-- Admin create, list, edit and cancel screenings.
-- Customer browse future scheduled screenings.
-- Filter the admin schedule by Sri Lankan calendar date, movie, hall and status.
+- Admin create, bulk-schedule, list, edit, duplicate, complete, sync-completed and cancel screenings.
+- Admin schedule summary statistics (`scheduled`, `todayScheduled`, `completed`, `cancelled`, `pastPendingCompletion`, `averageTicketPrice`).
+- Customer browse future scheduled screenings with interactive date tabs, cinema/hall/language/format filters, sorting, and live Socket.IO updates.
+- Filter the admin schedule by Sri Lankan calendar date, movie, hall, cinema, status, price range, and sort order.
 - Assign active movies and halls; validate the hall's cinema.
 - Enforce movie runtime, positive LKR price, UTC persistence and hall overlap checks.
-- Send `showtime:updated` to the relevant Socket.IO room after a committed change.
+- Register Socket.IO room handlers (`showtime:join`, `showtime:leave`, `showtimes:subscribe`, `showtimes:unsubscribe`) and emit `showtime:updated` after committed changes.
 - Preserve cancelled showtimes as historical records; DELETE is a soft cancellation.
 
 ## API
@@ -18,12 +19,16 @@ All routes are mounted under `/api/showtimes`.
 
 | Method | Path | Access | Behavior |
 |---|---|---|---|
-| GET | `/` | Public | Future scheduled showtimes; accepts `movieId`, `hallId`, `date` |
+| GET | `/` | Public | Future scheduled showtimes; accepts `movieId`, `hallId`, `cinemaId`, `date`, `minPrice`, `maxPrice`, `sort` (`startTime`, `-startTime`, `ticketPrice`, `-ticketPrice`) |
 | GET | `/` with `admin=true` | Admin | All matching statuses and dates |
+| GET | `/stats` | Admin | Schedule summary counts and average scheduled ticket price |
 | GET | `/:id` | Public | One showtime |
 | GET | `/movie/:movieId` | Public | Future showtimes for a movie |
 | GET | `/hall/:hallId` | Public | Future showtimes for a hall |
-| POST | `/` | Admin | Create showtime |
+| POST | `/` | Admin | Create single showtime |
+| POST | `/bulk` | Admin | Atomically create up to 50 showtimes for one movie & hall with internal and hall-level overlap checks |
+| POST | `/sync-completed` | Admin | Transition all past `scheduled` showtimes (`endTime <= now`) to `completed` |
+| PATCH | `/:id/complete` | Admin | Mark an ended `scheduled` showtime as `completed` |
 | PUT | `/:id` | Admin | Update movie, hall, time or price |
 | DELETE | `/:id` | Admin | Cancel; does not physically delete |
 
@@ -42,7 +47,22 @@ The admin write routes require `Authorization: Bearer <JWT>` and `JWT_SECRET`.
 }
 ```
 
-Dates sent to the API must be ISO-8601 timestamps. The database stores UTC. The UI converts date/time entry and display to `Asia/Colombo` (Sri Lanka). The end time is derived from the selected movie runtime. A one-minute tolerance is allowed for runtime comparison.
+### Bulk create body (`POST /api/showtimes/bulk`)
+
+```json
+{
+  "movieId": "MOVIE_OBJECT_ID",
+  "hallId": "HALL_OBJECT_ID",
+  "ticketPrice": 1500,
+  "startTimes": [
+    "2027-01-10T05:00:00.000Z",
+    "2027-01-10T09:00:00.000Z",
+    "2027-01-11T05:00:00.000Z"
+  ]
+}
+```
+
+Dates sent to the API must be ISO-8601 timestamps. The database stores UTC. The UI converts date/time entry and display to `Asia/Colombo` (Sri Lanka). For single creation/updates, the end time is derived from the selected movie runtime with a one-minute tolerance. For bulk creation, `endTime` is computed automatically from `movie.duration`.
 
 ## Scheduling rules
 
@@ -53,27 +73,25 @@ Dates sent to the API must be ISO-8601 timestamps. The database stores UTC. The 
 - Ticket price must be greater than zero.
 - For the same hall, an existing non-cancelled showtime conflicts when `existing.startTime < proposed.endTime && existing.endTime > proposed.startTime`.
 - Adjacent screenings are permitted.
-- A hall-specific schedule-lock document is incremented inside the MongoDB transaction before overlap checking. MongoDB must run as a replica set (as in the project Docker setup). This serializes competing writes to a hall lock document; transaction retry/conflict behavior still needs integration testing under concurrent requests.
+- A hall-specific schedule-lock document is incremented inside the MongoDB transaction before overlap checking. MongoDB must run as a replica set (as in the project Docker setup).
 - Cancelled records remain in the database. Changes to schedule, movie, hall or price are rejected when non-cancelled bookings reference the showtime.
+- Public queries always enforce `status: "scheduled"` and `startTime >= now` (even when `date` or `status` query params are supplied).
+
+## Socket.IO Events
+
+Registered in `backend/sockets/showtimeSocket.js`:
+
+- Client → Server: `showtime:join` (`showtimeId`), `showtime:leave` (`showtimeId`), `showtimes:subscribe`, `showtimes:unsubscribe`
+- Server → Client: `showtime:updated` emitted to `showtime:<showtimeId>` and `showtimes:schedule` on `created`, `bulk_created`, `updated`, `completed`, `synced_completed`, and `cancelled`.
 
 ## Frontend
 
-- Admin: `/admin/showtimes`
-- Customer: `/showtimes`
-- Seat handover: customer selection links to `/seats?showtimeId=<id>`.
-- Admin uses the shared API client and UI Button, Input, Modal and DataTable components.
+- Admin: `/admin/showtimes` (KPI summary cards, filters + sort, single create/edit, duplicate +1 day, bulk scheduler, mark completed / sync completed, cancel, live updates)
+- Customer: `/showtimes` (date pill strip, cinema/hall/language/format filters, sort, live schedule badge, seat handover link `/seats?showtimeId=<id>`)
 
 ## Authentication integration note
 
-This branch includes a small JWT adapter so admin endpoints can be exercised before Member 1's auth middleware is merged. Before final integration, replace `backend/middleware/showtimeAuth.js` with the agreed shared authentication and admin-role middleware. The shared middleware must verify token signature, user active status and admin role. The adapter expects a JWT payload with `role: "admin"` (or `user.role: "admin"`) and `JWT_SECRET`.
-
-## Dependencies and integration decisions
-
-- Requires Member 2's Movie model (`Movie`) with `duration`, `status`, `title`, `posterUrl`, `language`.
-- Requires Member 3's Hall model (`Hall`) with `cinemaId`, `name`, `status`, and Cinema model (`Cinema`) with `status`, `name`.
-- Member 5 consumes the showtime ID and hall ID for seat selection.
-- Member 6 must agree cancellation behavior for showtimes with existing bookings. Current behavior preserves the showtime and booking records but permits cancellation; booking/refund notifications are not implemented here.
-- Socket clients join `showtime:<showtimeId>` through `showtime:join`; changes emit `showtime:updated` to that room.
+This branch includes a small JWT adapter so admin endpoints can be exercised before Member 1's auth middleware is merged. Before final integration, replace `backend/middleware/showtimeAuth.js` with the agreed shared authentication and admin-role middleware.
 
 ## Verification
 
@@ -88,5 +106,3 @@ Run from `frontend/`:
 ```bash
 npm run build
 ```
-
-Also test with the MongoDB replica set and the real Movie, Hall, Cinema, Booking and authentication modules. Unit tests alone do not prove concurrent schedule safety or full end-to-end integration.
