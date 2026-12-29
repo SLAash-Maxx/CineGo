@@ -92,12 +92,12 @@ Base path: `/api` (via Express locally at `http://localhost:5000/api` or Nginx a
 
 ---
 
-## 4. Open Decisions to Confirm with Team
+## 4. Open Decisions & Resolution Log
 
-- [ ] Confirm compound unique index `{ cinemaId: 1, name: 1 }` on `Halls` with Members 4 and 5.
-- [ ] Confirm whether `screenType` should remain a validated free-text string or use an agreed enum (e.g., `2D`, `3D`, `IMAX`, `Dolby Atmos`, `VIP`).
-- [ ] Confirm exact middleware export names and `req.user` shape with Member 1 (`feature/users`).
-- [ ] Confirm whether `GET /api/cinemas` and `GET /api/halls` should return only `status: "active"` records by default for public requests while allowing `?status=all` (or `?includeInactive=true`) for admin views.
+- [x] Compound unique index `{ cinemaId: 1, name: 1 }` enforced on `Halls` (`409 Conflict` on duplicates within the same cinema).
+- [x] `screenType` kept as a validated trimmed string (2–50 chars) with UI suggestions (`2D`, `3D`, `IMAX`, `Dolby Atmos`, `VIP`).
+- [x] Integrated Member 1's shared `requireAuth` and `requireRole("admin")` middleware (`backend/middleware/auth.js`) with `req.user = { id, role }`.
+- [x] `GET /api/cinemas` and `GET /api/halls` support `?status=active|inactive|all`; customer pages explicitly request `?status=active` while admin pages default to `all`.
 
 ---
 
@@ -130,3 +130,19 @@ node seeds/cinemasSeed.js
 ```
 
 The script uses idempotent `$setOnInsert` upserts, so it is safe to re-run without overwriting existing records.
+
+---
+
+## 6. Phase 2 Cross-Module Integration Summary
+
+1. **Member 1 (User & Auth Integration):**
+   - All write routes (`POST`, `PUT`, `DELETE` on `/api/cinemas` and `/api/halls`) are protected by `requireAuth` and `requireRole("admin")` from `backend/middleware/auth.js`.
+   - Public `GET` endpoints remain accessible without authentication.
+   - `frontend/src/modules/cinemas/services/cinemaService.js` sends `Authorization: Bearer <token>` via the shared Axios client (with `cinego_token` fallback).
+   - Verified with automated `401` (missing/invalid/inactive token) and `403` (customer role) integration tests in `backend/tests/integration/cinemaHall.integration.test.js`.
+2. **Member 5 (Seat-Derived Hall Capacity):**
+   - `backend/services/hallCapacityService.js` aggregates `status: "active"` physical seats from `backend/models/Seat.js` grouped by `hallId`.
+   - `GET /api/halls`, `GET /api/halls/cinema/:cinemaId`, and `GET /api/halls/:id` dynamically attach `capacity` (defaulting to `0` if no active seats exist) without storing a manual `capacity` field in the `Halls` collection.
+   - Verified with automated unit and API tests in `backend/tests/unit/hallCapacity.service.test.js`.
+3. **Member 4 (Customer Cinema-to-Showtime Navigation):**
+   - `CustomerCinemasPage.jsx` links branches to `/showtimes?cinemaId=<id>` and individual halls to `/showtimes?cinemaId=<id>&hallId=<id>` via `buildShowtimesUrl` (tested in `frontend/tests/unit/cinemaHelpers.test.js`).
