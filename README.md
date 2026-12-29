@@ -1,37 +1,27 @@
 # CineGo - Cinema Booking System
 
+[![CineGo CI](https://github.com/SLAash-Maxx/CineGo/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/SLAash-Maxx/CineGo/actions/workflows/ci.yml)
+[![CineGo CD](https://github.com/SLAash-Maxx/CineGo/actions/workflows/cd.yml/badge.svg?branch=develop)](https://github.com/SLAash-Maxx/CineGo/actions/workflows/cd.yml)
+
 CineGo is a full-stack cinema booking system developed
 as a university group project by six team members.
 
+The system combines cinema management, movie scheduling,
+real-time seat availability, secure authentication,
+and booking management.
+
 ## Technology Stack
 
-### Frontend
-- React
-- Vite
-- JavaScript
-- HTML5
-- CSS3
-- React Router
-- Axios
-- Lucide React
-
-### Backend
-- Node.js
-- Express.js
-- MongoDB
-- Mongoose
-- Socket.IO
-- JWT
-- bcrypt
-
-### Testing and DevOps
-- Mocha
-- Chai
-- Supertest
-- Docker
-- Docker Compose
-- Nginx
-- GitHub Actions
+| Layer | Technologies |
+|-------|-------------|
+| Frontend | React, Vite, JavaScript, HTML5, CSS3 |
+| UI & Networking | React Router, Axios, Lucide React |
+| Backend | Node.js, Express.js |
+| Database | MongoDB, Mongoose |
+| Real-Time | Socket.IO |
+| Security | JWT, bcrypt |
+| Testing | Mocha, Chai, Supertest, Node.js Test Runner |
+| DevOps | Docker, Nginx, GitHub Actions, GHCR |
 
 ## Project Modules
 
@@ -44,6 +34,20 @@ as a university group project by six team members.
 | 5 | Seat Management | feature/seats |
 | 6 | Booking Management | feature/bookings |
 
+## Key Features
+
+- Customer and administrator interfaces.
+- JWT authentication and role-based authorization.
+- Movie, cinema, hall, and showtime management.
+- Seat availability and temporary seat reservations.
+- Real-time communication using Socket.IO.
+- Booking CRUD APIs and ownership validation.
+- Atomic MongoDB transactions.
+- Concurrent booking and double-booking protection.
+- Automatic booking expiry and seat release.
+- Simulated payment and digital ticket interfaces.
+- Automated testing and CI/CD pipelines.
+
 ## Project Structure
 
 ```text
@@ -51,15 +55,7 @@ CineGo/
 ├── .github/workflows/
 ├── frontend/
 │   ├── src/
-│   │   ├── assets/
-│   │   ├── components/
-│   │   ├── layouts/
-│   │   ├── modules/
-│   │   ├── services/
-│   │   ├── styles/
-│   │   ├── context/
-│   │   ├── hooks/
-│   │   └── utils/
+│   ├── tests/
 │   ├── Dockerfile
 │   └── nginx.conf
 ├── backend/
@@ -70,8 +66,6 @@ CineGo/
 │   ├── middleware/
 │   ├── services/
 │   ├── sockets/
-│   ├── utils/
-│   ├── seeds/
 │   ├── tests/
 │   ├── app.js
 │   ├── server.js
@@ -83,8 +77,6 @@ CineGo/
 
 ## Prerequisites
 
-Install the following software:
-
 - Git
 - Node.js 26
 - Docker Desktop
@@ -92,14 +84,13 @@ Install the following software:
 
 ## Getting Started
 
-### 1. Clone the Repository
+Clone the repository:
 
 ```bash
 git clone https://github.com/SLAash-Maxx/CineGo.git
 cd CineGo
+git switch develop
 ```
-
-### 2. Run Using Docker
 
 Start Docker Desktop and run:
 
@@ -107,32 +98,32 @@ Start Docker Desktop and run:
 docker compose up -d --build
 ```
 
-### 3. Access the Application
+### Application URLs
 
-- Customer Website: http://localhost:8080
-- Admin Panel: http://localhost:8080/admin
-- API Health Check: http://localhost:8080/api/health
+| Service | URL |
+|---------|-----|
+| Customer Website | http://localhost:8080 |
+| Admin Panel | http://localhost:8080/admin |
+| API Health Check | http://localhost:8080/api/health |
 
-### 4. Stop the Application
+Stop the application:
 
 ```bash
 docker compose down
 ```
 
-Do not use docker compose down -v unless you
-intentionally want to delete the database volume.
+Do not use `docker compose down -v` unless you
+intend to delete the database volume.
 
 ## Local Development
 
-### Start MongoDB
+Start MongoDB:
 
-```bash
+```powershell
 docker compose up -d mongodb
 ```
 
-### Backend Setup
-
-Open a terminal:
+### Backend
 
 ```powershell
 cd backend
@@ -143,7 +134,11 @@ npm.cmd run dev
 
 Backend URL: http://localhost:5000
 
-### Frontend Setup
+Configure the required environment variables before
+starting the backend. MongoDB replica set support
+is required for booking transactions.
+
+### Frontend
 
 Open a separate terminal from the project root:
 
@@ -160,41 +155,61 @@ The commands above are intended for Windows PowerShell.
 
 ## Automated Testing
 
+Run from the project root:
+
 ```powershell
-cd backend
-npm.cmd test
+npm.cmd --prefix backend test
+npm.cmd --prefix frontend test
+npm.cmd --prefix frontend run build
 ```
 
-All members must write automated tests for
-their assigned modules.
+Database-backed booking integration tests require
+a separate MongoDB replica set test instance.
+
+### Latest Local Regression Results
+
+Verification date: 29 December 2026.
+
+| Component | Passed | Failed | Pending |
+|-----------|-------:|-------:|--------:|
+| Backend | 467 | 0 | 129 |
+| Frontend | 474 | 0 | 0 |
+| Total | 941 | 0 | 129 |
+
+- Production build: Successful.
+- Feature branch CI: Passed.
+
+These results include database-backed booking tests
+enabled during the verification run. Pending tests
+were not executed.
+
+Testing covers validation, authentication, authorization,
+REST APIs, database transactions, concurrency,
+Socket.IO communication, and frontend utilities.
+
+## CI/CD Pipeline
+
+GitHub Actions automates:
+
+- Backend and frontend testing.
+- Frontend production builds.
+- Docker configuration and image build verification.
+- Container image publishing to GHCR.
+- Container-based deployment verification.
+- Application health checks.
 
 ## GitHub Workflow
 
-- main: Stable project version
-- develop: Integration branch
-- feature/*: Individual module development
+- `main`: Stable project version.
+- `develop`: Integration branch.
+- `feature/*`: Individual module development.
 
-After the team branches have been created,
-switch to your assigned branch.
+All members must work on their assigned branches,
+use meaningful commits, and create pull requests
+to `develop`.
 
-Example:
-
-```bash
-git fetch origin
-git switch feature/bookings
-```
-
-Commit and push your changes:
-
-```bash
-git add .
-git commit -m "Describe your changes"
-git push origin feature/bookings
-```
-
-Create a pull request to the develop branch.
-
-Never push directly to main.
+Required CI checks must pass before merging.
+Never push directly to `main`.
 
 ## Project Documentation
 
@@ -204,25 +219,32 @@ Never push directly to main.
 
 ## Development Rules
 
-- Follow the shared project structure.
-- Follow the database schema and API contracts.
-- Use reusable UI components.
-- Validate all user inputs.
+- Follow shared API contracts and project structure.
+- Validate inputs and protect restricted operations.
 - Write automated tests.
-- Use meaningful Git commit messages.
-- Never commit .env files or passwords.
-- Never commit node_modules.
 - Coordinate changes to shared files.
+- Never commit `.env` files, passwords, or `node_modules`.
+- Preserve individual contribution history.
 
 ## Project Status
 
-Shared project foundation prepared.
+**Current phase: Feature Integration and System Testing**
 
-Individual module implementation is pending.
+Core booking APIs, database transactions, authentication,
+automatic expiry, and real-time booking events have
+been implemented.
 
-The Docker configuration is intended for local
-development, not public production deployment.
+Live booking frontend integration, digital ticket
+integration, browser end-to-end testing, and final
+system verification are in progress.
 
-Payments will be simulated.
+Payments are simulated for academic demonstration.
+No real financial transactions are processed.
+
+Docker supports local development and container-based
+delivery verification. Permanent public production
+hosting is not configured.
+
+---
 
 Developed for academic purposes.
