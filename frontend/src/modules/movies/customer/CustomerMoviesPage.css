@@ -491,3 +491,93 @@
         grid-template-columns: 1fr;
     }
 }
+.customer-movies-state-title {
+    margin: 0;
+    color: var(--cg-white);
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.customer-movies-state-text {
+    margin: 0;
+    color: var(--cg-muted);
+    font-size: 0.88rem;
+    max-width: 46ch;
+}
+
+.movie-skeleton-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.movie-skeleton-poster {
+    aspect-ratio: 2 / 3;
+    border-radius: 10px;
+    border: 1px solid #242834;
+}
+
+.movie-skeleton-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding: 0 0.2rem;
+}
+
+.movie-skeleton-line {
+    border-radius: 5px;
+}
+
+.movie-skeleton-title {
+    height: 18px;
+    width: 78%;
+}
+
+.movie-skeleton-sub {
+    height: 13px;
+    width: 55%;
+}
+
+.movie-skeleton-tags {
+    display: flex;
+    gap: 0.45rem;
+}
+
+.movie-skeleton-pill {
+    height: 22px;
+    width: 64px;
+    border-radius: 4px;
+}
+
+.movie-skeleton-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    margin-top: 0.35rem;
+}
+
+.movie-skeleton-btn {
+    height: 36px;
+    border-radius: 6px;
+}
+
+.movie-shimmer {
+    background: linear-gradient(90deg, #161922 25%, #232836 50%, #161922 75%);
+    background-size: 200% 100%;
+    animation: movie-catalog-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes movie-catalog-shimmer {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .movie-shimmer {
+        animation: none;
+    }
+}

@@ -20,6 +20,36 @@ import {
 import MovieFormModal from "./MovieFormModal";
 import "./AdminMoviesPage.css";
 
+const ADMIN_SKELETON_ROWS = [1, 2, 3, 4, 5];
+
+function AdminMoviesTableSkeleton() {
+    return (
+        <div
+            className="admin-movies-skeleton"
+            role="status"
+            aria-busy="true"
+            aria-label="Loading movies table"
+        >
+            {ADMIN_SKELETON_ROWS.map((row) => (
+                <div key={row} className="admin-movies-skeleton-row" aria-hidden="true">
+                    <div className="admin-movies-sk-movie">
+                        <span className="admin-movies-sk-thumb admin-movies-shimmer" />
+                        <div className="admin-movies-sk-stack">
+                            <span className="admin-movies-sk-line admin-movies-sk-name admin-movies-shimmer" />
+                            <span className="admin-movies-sk-line admin-movies-sk-lang admin-movies-shimmer" />
+                        </div>
+                    </div>
+                    <span className="admin-movies-sk-line admin-movies-sk-mid admin-movies-shimmer" />
+                    <span className="admin-movies-sk-line admin-movies-sk-short admin-movies-shimmer" />
+                    <span className="admin-movies-sk-line admin-movies-sk-short admin-movies-shimmer" />
+                    <span className="admin-movies-sk-pill admin-movies-shimmer" />
+                    <span className="admin-movies-sk-line admin-movies-sk-actions admin-movies-shimmer" />
+                </div>
+            ))}
+        </div>
+    );
+}
+
 function MoviePosterThumb({ posterUrl, title }) {
     const [failedUrl, setFailedUrl] = useState("");
     const failed = Boolean(posterUrl && failedUrl === posterUrl);
@@ -452,11 +482,7 @@ function AdminMoviesPage() {
                 </div>
             </form>
 
-            {loading && (
-                <div className="admin-movies-feedback" role="status" aria-live="polite">
-                    Loading movies...
-                </div>
-            )}
+            {loading && <AdminMoviesTableSkeleton />}
 
             {!loading && error && (
                 <div className="admin-movies-feedback admin-movies-feedback-error" role="alert">
@@ -467,7 +493,37 @@ function AdminMoviesPage() {
                 </div>
             )}
 
-            {!loading && !error && (
+            {!loading && !error && filteredMovies.length === 0 && (
+                <div className="admin-movies-empty">
+                    <h2 className="admin-movies-empty-title">No movies found</h2>
+                    <p className="admin-movies-empty-text">
+                        {hasActiveFilters
+                            ? "Try adjusting or resetting your search, status, genre, or language filters."
+                            : "Add your first movie to populate the CineGo catalog."}
+                    </p>
+                    {hasActiveFilters ? (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="admin-movies-btn-outline"
+                            onClick={handleResetFilters}
+                        >
+                            Clear Filters
+                        </Button>
+                    ) : (
+                        <Button
+                            type="button"
+                            variant="primary"
+                            className="admin-movies-btn-primary"
+                            onClick={() => setIsCreateModalOpen(true)}
+                        >
+                            + Add Movie
+                        </Button>
+                    )}
+                </div>
+            )}
+
+            {!loading && !error && filteredMovies.length > 0 && (
                 <div className="admin-movies-table-shell">
                     <DataTable columns={columns} rows={filteredMovies} />
                 </div>

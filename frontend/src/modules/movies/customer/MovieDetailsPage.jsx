@@ -13,6 +13,34 @@ import {
 } from "../utils/movieUtils";
 import "./MovieDetailsPage.css";
 
+function MovieDetailsSkeleton() {
+    return (
+        <div
+            className="movie-details-card movie-details-skeleton"
+            role="status"
+            aria-busy="true"
+            aria-label="Loading movie details"
+        >
+            <div className="movie-details-poster-wrap movie-details-shimmer" aria-hidden="true" />
+            <div className="movie-details-info" aria-hidden="true">
+                <div className="movie-details-sk-pill movie-details-shimmer" />
+                <div className="movie-details-sk-title movie-details-shimmer" />
+                <div className="movie-details-sk-genres">
+                    <span className="movie-details-sk-chip movie-details-shimmer" />
+                    <span className="movie-details-sk-chip movie-details-shimmer" />
+                </div>
+                <div className="movie-details-sk-meta movie-details-shimmer" />
+                <div className="movie-details-sk-text movie-details-shimmer" />
+                <div className="movie-details-sk-text movie-details-sk-text-short movie-details-shimmer" />
+                <div className="movie-details-sk-actions">
+                    <span className="movie-details-sk-btn movie-details-shimmer" />
+                    <span className="movie-details-sk-btn movie-details-shimmer" />
+                </div>
+            </div>
+        </div>
+    );
+}
+
 function RelatedMovieCard({ movie }) {
     const [failedUrl, setFailedUrl] = useState("");
     const posterFailed = Boolean(movie.posterUrl && failedUrl === movie.posterUrl);
@@ -184,11 +212,7 @@ function MovieDetailsPage() {
                     </Link>
                 </div>
 
-                {loading && (
-                    <div className="movie-details-state" role="status" aria-live="polite">
-                        Loading movie details...
-                    </div>
-                )}
+                {loading && <MovieDetailsSkeleton />}
 
                 {!loading && error && (
                     <div className="movie-details-state movie-details-state-error" role="alert">
