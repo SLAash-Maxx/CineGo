@@ -7,6 +7,7 @@ const { Server } = require("socket.io");
 const app = require("./app");
 const { seatSocketAuth } = require("./middleware/seatSocketAuth");
 const connectDB = require("./config/db");
+const { registerShowtimeSocketHandlers } = require("./sockets/showtimeSocket");
 
 const {
     createSeatExpiryScheduler
@@ -34,6 +35,7 @@ const io = new Server(server, {
 });
 
 app.set("io", io);
+registerShowtimeSocketHandlers(io);
 
 // Authenticate clients before registering socket events.
 io.use(seatSocketAuth);
