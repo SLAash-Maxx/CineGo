@@ -463,3 +463,77 @@
         grid-template-columns: 1fr;
     }
 }
+.movie-details-skeleton::after {
+    display: none;
+}
+
+.movie-details-sk-pill {
+    width: 110px;
+    height: 26px;
+    border-radius: 999px;
+}
+
+.movie-details-sk-title {
+    width: 68%;
+    height: 44px;
+    border-radius: 8px;
+}
+
+.movie-details-sk-genres {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.movie-details-sk-chip {
+    width: 78px;
+    height: 26px;
+    border-radius: 4px;
+}
+
+.movie-details-sk-meta {
+    height: 76px;
+    border-radius: 10px;
+}
+
+.movie-details-sk-text {
+    height: 16px;
+    width: 92%;
+    border-radius: 4px;
+}
+
+.movie-details-sk-text-short {
+    width: 64%;
+}
+
+.movie-details-sk-actions {
+    display: flex;
+    gap: 0.8rem;
+    margin-top: 0.35rem;
+}
+
+.movie-details-sk-btn {
+    width: 165px;
+    height: 44px;
+    border-radius: 7px;
+}
+
+.movie-details-shimmer {
+    background: linear-gradient(90deg, #1b1f2a 25%, #282e3f 50%, #1b1f2a 75%);
+    background-size: 200% 100%;
+    animation: movie-details-shimmer-anim 1.4s ease-in-out infinite;
+}
+
+@keyframes movie-details-shimmer-anim {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .movie-details-shimmer {
+        animation: none;
+    }
+}

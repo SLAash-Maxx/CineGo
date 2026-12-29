@@ -18,6 +18,36 @@ import "./CustomerMoviesPage.css";
 
 const VALID_STATUSES = new Set(CUSTOMER_STATUS_TABS.map((tab) => tab.value));
 const VALID_SORTS = new Set(CUSTOMER_SORT_OPTIONS.map((option) => option.value));
+const CATALOG_SKELETON_ITEMS = [1, 2, 3, 4];
+
+function MovieCatalogSkeleton() {
+    return (
+        <div
+            className="customer-movies-grid"
+            role="status"
+            aria-busy="true"
+            aria-label="Loading movies"
+        >
+            {CATALOG_SKELETON_ITEMS.map((item) => (
+                <div key={item} className="movie-skeleton-card" aria-hidden="true">
+                    <div className="movie-skeleton-poster movie-shimmer" />
+                    <div className="movie-skeleton-body">
+                        <div className="movie-skeleton-line movie-skeleton-title movie-shimmer" />
+                        <div className="movie-skeleton-line movie-skeleton-sub movie-shimmer" />
+                        <div className="movie-skeleton-tags">
+                            <span className="movie-skeleton-pill movie-shimmer" />
+                            <span className="movie-skeleton-pill movie-shimmer" />
+                        </div>
+                        <div className="movie-skeleton-actions">
+                            <span className="movie-skeleton-btn movie-shimmer" />
+                            <span className="movie-skeleton-btn movie-shimmer" />
+                        </div>
+                    </div>
+                </div>
+            ))}
+        </div>
+    );
+}
 
 function MoviePosterCard({ movie }) {
     const [failedUrl, setFailedUrl] = useState("");
@@ -386,15 +416,12 @@ function CustomerMoviesPage() {
                     </div>
                 )}
 
-                {loading && (
-                    <div className="customer-movies-state" role="status" aria-live="polite">
-                        Loading movies...
-                    </div>
-                )}
+                {loading && <MovieCatalogSkeleton />}
 
                 {!loading && error && (
                     <div className="customer-movies-state customer-movies-state-error" role="alert">
-                        <span>{error}</span>
+                        <h2 className="customer-movies-state-title">Could not load movies</h2>
+                        <p className="customer-movies-state-text">{error}</p>
                         <Button variant="secondary" onClick={handleRetry}>
                             Try Again
                         </Button>
@@ -403,7 +430,12 @@ function CustomerMoviesPage() {
 
                 {!loading && !error && displayedMovies.length === 0 && (
                     <div className="customer-movies-state">
-                        <span>No movies match your current filters.</span>
+                        <h2 className="customer-movies-state-title">No movies found</h2>
+                        <p className="customer-movies-state-text">
+                            {hasActiveFilters
+                                ? "No movies match your current search or filter criteria."
+                                : "There are no movies listed in the catalog right now."}
+                        </p>
                         {hasActiveFilters && (
                             <Button
                                 variant="outline"
