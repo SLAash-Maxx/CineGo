@@ -5,6 +5,7 @@ const Seat = require("../models/Seat");
 const SeatReservation = require("../models/SeatReservation");
 
 const { BookingError } = require("../services/bookingService");
+const BOOKING_EXPIRY_DURATION = 10 * 60 * 1000;
 
 async function findShowtime(showtimeId) {
     return mongoose.connection
@@ -91,13 +92,21 @@ async function reserveAndCreateBooking(data) {
                 );
             }
 
+            const expiresAt = new Date(
+                Math.min(
+                    Date.now() + BOOKING_EXPIRY_DURATION,
+                    new Date(showtime.startTime).getTime()
+                )
+            );
+
             const [booking] = await Booking.create([{
                 userId: data.userId,
                 showtimeId: data.showtimeId,
                 seatIds: data.seatIds,
                 totalAmount,
                 paymentStatus: "pending",
-                bookingStatus: "pending"
+                bookingStatus: "pending",
+                expiresAt
             }], { session });
 
             const sortedSeatIds = [...data.seatIds].sort();
@@ -204,6 +213,7 @@ async function cancelBookingAndReleaseSeats(data) {
             }
 
             booking.bookingStatus = "cancelled";
+            booking.expiresAt = null;
 
             if (booking.paymentStatus === "paid") {
                 booking.paymentStatus = "refunded";
@@ -246,6 +256,16 @@ async function updateBookingRecord(data) {
             if (!booking) {
                 throw new BookingError(
                     "Booking or payment status has changed",
+                    409
+                );
+            }
+
+            if (
+                !booking.expiresAt ||
+                booking.expiresAt.getTime() <= Date.now()
+            ) {
+                throw new BookingError(
+                    "Booking has expired",
                     409
                 );
             }
@@ -295,6 +315,7 @@ async function updateBookingRecord(data) {
 
             booking.bookingStatus = data.bookingStatus;
             booking.paymentStatus = data.paymentStatus;
+            booking.expiresAt = null;
 
             await booking.save({ session });
 

@@ -12,6 +12,10 @@ const {
 } = require("./services/seatExpiryScheduler");
 
 const {
+    createBookingExpiryScheduler
+} = require("./services/bookingExpiryScheduler");
+
+const {
     registerSeatSocket
 } = require("./sockets/seatSocket");
 
@@ -46,8 +50,12 @@ const PORT = process.env.PORT || 5000;
 const seatExpiryScheduler =
     createSeatExpiryScheduler({ io });
 
+const bookingExpiryScheduler =
+    createBookingExpiryScheduler();
+
 server.once("close", () => {
     seatExpiryScheduler.stop();
+    bookingExpiryScheduler.stop();
 });
 
 const startServer = async () => {
@@ -63,6 +71,11 @@ const startServer = async () => {
             );
 
             seatExpiryScheduler.start();
+            bookingExpiryScheduler.start();
+
+            console.log(
+                "Booking expiry scheduler started"
+            );
 
             console.log(
                 "Seat expiry scheduler started"
@@ -72,6 +85,7 @@ const startServer = async () => {
     } catch (error) {
 
         seatExpiryScheduler.stop();
+        bookingExpiryScheduler.stop();
 
         console.error(
             "Startup failed:",

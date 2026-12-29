@@ -6,6 +6,9 @@ const Seat = require("../../models/Seat");
 const SeatReservation = require("../../models/SeatReservation");
 
 const repository = require("../../repositories/bookingRepository");
+const {
+    expirePendingBookings
+} = require("../../services/bookingExpiryService");
 
 const runTests =
     process.env.RUN_BOOKING_DB_TESTS === "1";
@@ -462,6 +465,318 @@ describeDB("Booking Repository Integration Tests", function () {
             assert.equal(
                 stored.bookingReference,
                 booking.bookingReference
+            );
+        });
+    });
+
+    describe("Pending Booking Expiry", function () {
+
+        async function makeExpiredBooking() {
+
+            const booking = await createBooking([seatA]);
+
+            await Booking.updateOne(
+                { _id: booking._id },
+                {
+                    $set: {
+                        expiresAt: new Date(Date.now() - 1000)
+                    }
+                }
+            );
+
+            return booking;
+        }
+
+        it("should assign a ten-minute booking expiry", async function () {
+
+            const before = Date.now();
+            const booking = await createBooking([seatA]);
+            const after = Date.now();
+
+            assert.ok(booking.expiresAt instanceof Date);
+
+            const expiry = booking.expiresAt.getTime();
+
+            assert.ok(expiry >= before + 600000);
+            assert.ok(expiry <= after + 600000);
+        });
+
+        it("should limit booking expiry to showtime start", async function () {
+
+            const startTime = new Date(Date.now() + 120000);
+
+            await mongoose.connection
+                .collection("showtimes")
+                .updateOne(
+                    { _id: showtimeId },
+                    { $set: { startTime } }
+                );
+
+            const booking = await createBooking([seatA]);
+
+            assert.equal(
+                booking.expiresAt.getTime(),
+                startTime.getTime()
+            );
+        });
+
+        it("should cancel an expired pending booking", async function () {
+
+            const booking = await makeExpiredBooking();
+
+            const result = await expirePendingBookings();
+
+            const updated = await Booking.findById(booking._id);
+
+            assert.equal(result.expiredCount, 1);
+            assert.equal(updated.bookingStatus, "cancelled");
+            assert.equal(updated.paymentStatus, "pending");
+            assert.equal(updated.expiresAt, null);
+        });
+
+        it("should release seats belonging to an expired booking", async function () {
+
+            const booking = await makeExpiredBooking();
+
+            await expirePendingBookings();
+
+            const remaining = await SeatReservation.countDocuments({
+                bookingId: booking._id
+            });
+
+            assert.equal(remaining, 0);
+        });
+
+        it("should protect active pending bookings", async function () {
+
+            const booking = await createBooking([seatA]);
+
+            const result = await expirePendingBookings();
+
+            const updated = await Booking.findById(booking._id);
+
+            assert.equal(result.expiredCount, 0);
+            assert.equal(updated.bookingStatus, "pending");
+
+            assert.equal(
+                await SeatReservation.countDocuments({
+                    bookingId: booking._id
+                }),
+                1
+            );
+        });
+
+        it("should protect confirmed bookings", async function () {
+
+            const booking = await createBooking([seatA]);
+
+            await confirmBooking(booking);
+
+            await Booking.updateOne(
+                { _id: booking._id },
+                {
+                    $set: {
+                        expiresAt: new Date(Date.now() - 1000)
+                    }
+                }
+            );
+
+            const result = await expirePendingBookings();
+
+            const updated = await Booking.findById(booking._id);
+
+            assert.equal(result.expiredCount, 0);
+            assert.equal(updated.bookingStatus, "confirmed");
+            assert.equal(updated.paymentStatus, "paid");
+
+            assert.equal(
+                await SeatReservation.countDocuments({
+                    bookingId: booking._id,
+                    status: "booked"
+                }),
+                1
+            );
+        });
+
+        it("should reject confirmation of an expired booking", async function () {
+
+            const booking = await makeExpiredBooking();
+
+            await assert.rejects(
+                () => confirmBooking(booking),
+                error => error.statusCode === 409
+            );
+
+            const updated = await Booking.findById(booking._id);
+
+            assert.equal(updated.bookingStatus, "pending");
+            assert.equal(updated.paymentStatus, "pending");
+        });
+
+        it("should safely handle repeated expiry cleanup", async function () {
+
+            await makeExpiredBooking();
+
+            const first = await expirePendingBookings();
+            const second = await expirePendingBookings();
+
+            assert.equal(first.expiredCount, 1);
+            assert.equal(second.expiredCount, 0);
+        });
+
+        it("should safely handle concurrent expiry cleanup", async function () {
+
+            const booking = await makeExpiredBooking();
+
+            const results = await Promise.all([
+                expirePendingBookings(),
+                expirePendingBookings()
+            ]);
+
+            const total = results.reduce(
+                (sum, result) => sum + result.expiredCount,
+                0
+            );
+
+            assert.equal(total, 1);
+
+            const updated = await Booking.findById(booking._id);
+
+            assert.equal(updated.bookingStatus, "cancelled");
+
+            assert.equal(
+                await SeatReservation.countDocuments({
+                    bookingId: booking._id
+                }),
+                0
+            );
+        });
+
+        it("should return affected showtime IDs", async function () {
+
+            await makeExpiredBooking();
+
+            const result = await expirePendingBookings();
+
+            assert.deepEqual(
+                result.affectedShowtimes,
+                [String(showtimeId)]
+            );
+        });
+
+        it("should preserve expired booking history", async function () {
+
+            const booking = await makeExpiredBooking();
+
+            await expirePendingBookings();
+
+            const updated = await Booking.findById(booking._id);
+
+            assert.ok(updated);
+
+            assert.equal(
+                updated.bookingReference,
+                booking.bookingReference
+            );
+
+            assert.equal(
+                updated.totalAmount,
+                booking.totalAmount
+            );
+
+            assert.equal(updated.deletedAt, null);
+        });
+
+        it("should roll back expiry when seat release fails", async function () {
+
+            const booking = await makeExpiredBooking();
+
+            const originalDeleteMany = SeatReservation.deleteMany;
+
+            try {
+
+                SeatReservation.deleteMany = async function () {
+                    throw new Error("Simulated seat release failure");
+                };
+
+                await assert.rejects(
+                    () => expirePendingBookings(),
+                    /Simulated seat release failure/
+                );
+
+            } finally {
+                SeatReservation.deleteMany = originalDeleteMany;
+            }
+
+            const updated = await Booking.findById(booking._id);
+
+            assert.equal(updated.bookingStatus, "pending");
+            assert.equal(updated.paymentStatus, "pending");
+            assert.ok(updated.expiresAt instanceof Date);
+
+            assert.equal(
+                await SeatReservation.countDocuments({
+                    bookingId: booking._id,
+                    status: "held"
+                }),
+                1
+            );
+        });
+
+        it("should not automatically cancel legacy bookings without expiry", async function () {
+
+            const booking = await createBooking([seatA]);
+
+            await Booking.updateOne(
+                { _id: booking._id },
+                { $unset: { expiresAt: 1 } }
+            );
+
+            const result = await expirePendingBookings();
+
+            const updated = await Booking.findById(booking._id);
+
+            assert.equal(result.expiredCount, 0);
+            assert.equal(updated.bookingStatus, "pending");
+
+            assert.equal(
+                await SeatReservation.countDocuments({
+                    bookingId: booking._id
+                }),
+                1
+            );
+        });
+
+        it("should protect paid bookings from expiry cleanup", async function () {
+
+            const booking = await makeExpiredBooking();
+
+            await Booking.updateOne(
+                { _id: booking._id },
+                { $set: { paymentStatus: "paid" } }
+            );
+
+            const result = await expirePendingBookings();
+
+            const updated = await Booking.findById(booking._id);
+
+            assert.equal(result.expiredCount, 0);
+            assert.equal(updated.bookingStatus, "pending");
+            assert.equal(updated.paymentStatus, "paid");
+
+            assert.equal(
+                await SeatReservation.countDocuments({
+                    bookingId: booking._id
+                }),
+                1
+            );
+        });
+
+        it("should reject invalid expiry reference times", async function () {
+
+            await assert.rejects(
+                () => expirePendingBookings(new Date("invalid")),
+                TypeError
             );
         });
     });
