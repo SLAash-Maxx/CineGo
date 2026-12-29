@@ -1,0 +1,49 @@
+.cg-confirm-deactivate {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.cg-confirm-warning-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: var(--text);
+}
+
+.cg-confirm-warning-box svg {
+    color: var(--warning);
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.cg-confirm-heading {
+    margin: 0 0 6px;
+    font-size: 0.98rem;
+}
+
+.cg-confirm-description {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+    line-height: 1.45;
+}
+
+.cg-confirm-error {
+    background: rgba(239, 68, 68, 0.14);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    color: #FCA5A5;
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+}
+
+.cg-confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}

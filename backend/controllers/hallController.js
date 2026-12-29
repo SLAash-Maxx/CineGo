@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Cinema = require("../models/Cinema");
 const Hall = require("../models/Hall");
+const { attachDerivedCapacity } = require("../services/hallCapacityService");
 
 const ALLOWED_HALL_FIELDS = [
     "cinemaId",
@@ -143,11 +144,12 @@ const getHalls = async (req, res) => {
         }
 
         const halls = await Hall.find(filter).sort({ createdAt: -1 });
+        const enrichedHalls = await attachDerivedCapacity(halls);
 
         return res.status(200).json({
             success: true,
             message: "Halls fetched successfully",
-            data: halls
+            data: enrichedHalls
         });
     } catch (error) {
         return res.status(500).json({
@@ -205,11 +207,12 @@ const getHallsByCinema = async (req, res) => {
         }
 
         const halls = await Hall.find(filter).sort({ name: 1 });
+        const enrichedHalls = await attachDerivedCapacity(halls);
 
         return res.status(200).json({
             success: true,
             message: "Cinema halls fetched successfully",
-            data: halls
+            data: enrichedHalls
         });
     } catch (error) {
         return res.status(500).json({
@@ -247,10 +250,12 @@ const getHallById = async (req, res) => {
             });
         }
 
+        const enrichedHall = await attachDerivedCapacity(hall);
+
         return res.status(200).json({
             success: true,
             message: "Hall fetched successfully",
-            data: hall
+            data: enrichedHall
         });
     } catch (error) {
         return res.status(500).json({

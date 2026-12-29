@@ -1,4 +1,5 @@
 const express = require("express");
+const { requireAuth, requireRole } = require("../middleware/auth");
 const {
     getHalls,
     getHallsByCinema,
@@ -15,9 +16,9 @@ router.get("/", getHalls);
 router.get("/cinema/:cinemaId", getHallsByCinema);
 router.get("/:id", getHallById);
 
-// Admin write endpoints (attach Member 1 auth & admin middleware once merged)
-router.post("/", createHall);
-router.put("/:id", updateHall);
-router.delete("/:id", deactivateHall);
+// Admin write endpoints
+router.post("/", requireAuth, requireRole("admin"), createHall);
+router.put("/:id", requireAuth, requireRole("admin"), updateHall);
+router.delete("/:id", requireAuth, requireRole("admin"), deactivateHall);
 
 module.exports = router;

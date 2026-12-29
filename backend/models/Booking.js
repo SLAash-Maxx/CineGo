@@ -64,6 +64,11 @@ const bookingSchema = new mongoose.Schema(
             default: "pending",
             required: true
         },
+
+        expiresAt: {
+            type: Date,
+            default: null
+        },
         
         deletedAt: {
             type: Date,
@@ -77,5 +82,6 @@ const bookingSchema = new mongoose.Schema(
 
 bookingSchema.index({ userId: 1, createdAt: -1 });
 bookingSchema.index({ showtimeId: 1, bookingStatus: 1 });
+bookingSchema.index({ bookingStatus: 1, expiresAt: 1 });
 
 module.exports = mongoose.model("Booking", bookingSchema);

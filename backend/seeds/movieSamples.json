@@ -1,0 +1,38 @@
+[
+  {
+    "_id": "675f10000000000000000101",
+    "title": "Colombo Nights",
+    "description": "A gripping urban thriller unfolding across late-night Colombo.",
+    "genre": ["Thriller", "Drama"],
+    "duration": 128,
+    "language": "Sinhala",
+    "releaseDate": "2026-12-10T00:00:00.000Z",
+    "posterUrl": "https://placehold.co/400x600/161922/FFFFFF?text=Colombo+Nights",
+    "trailerUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "status": "now_showing"
+  },
+  {
+    "_id": "675f10000000000000000102",
+    "title": "Kandy Horizon",
+    "description": "An epic historical drama set in the misty hill country.",
+    "genre": ["Drama", "History"],
+    "duration": 142,
+    "language": "Sinhala",
+    "releaseDate": "2027-01-15T00:00:00.000Z",
+    "posterUrl": "https://placehold.co/400x600/161922/FFFFFF?text=Kandy+Horizon",
+    "trailerUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "status": "coming_soon"
+  },
+  {
+    "_id": "675f10000000000000000103",
+    "title": "Ocean Pulse",
+    "description": "A marine rescue team races against an approaching monsoon storm.",
+    "genre": ["Action", "Adventure"],
+    "duration": 116,
+    "language": "English",
+    "releaseDate": "2026-12-01T00:00:00.000Z",
+    "posterUrl": "https://placehold.co/400x600/161922/FFFFFF?text=Ocean+Pulse",
+    "trailerUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "status": "now_showing"
+  }
+]
