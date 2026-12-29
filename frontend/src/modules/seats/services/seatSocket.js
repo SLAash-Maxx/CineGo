@@ -1,4 +1,3 @@
-
 import socket from "../../../services/socket";
 import { fetchSeatAvailability } from "./seatApi";
 import { isValidObjectId } from "../utils/seatSelection";
@@ -6,7 +5,9 @@ import { isValidObjectId } from "../utils/seatSelection";
 const UPDATE_REASONS = new Set([
     "hold",
     "release",
-    "expiry"
+    "expiry",
+    "booking-created",
+    "booking-confirmed"
 ]);
 
 const ACK_TIMEOUT_MS = 5000;

@@ -1,6 +1,9 @@
 const {
     BookingError
 } = require("../services/bookingService");
+const {
+    emitBookingUpdate
+} = require("../sockets/bookingEvents");
 
 const createBookingController = (bookingService) => {
 
@@ -18,6 +21,12 @@ const createBookingController = (bookingService) => {
             const booking = await bookingService.createBooking(
                 userId,
                 req.body
+            );
+
+            emitBookingUpdate(
+                req.app?.get("io"),
+                booking.showtimeId,
+                "created"
             );
 
             return res.status(201).json({
@@ -126,6 +135,12 @@ const createBookingController = (bookingService) => {
             req.params.id
         );
 
+        emitBookingUpdate(
+            req.app?.get("io"),
+            booking.showtimeId,
+            "cancelled"
+        );
+
         return res.status(200).json({
             success: true,
             message: "Booking cancelled successfully",
@@ -158,6 +173,12 @@ const createBookingController = (bookingService) => {
             req.user,
             req.params.id,
             req.body
+        );
+
+        emitBookingUpdate(
+            req.app?.get("io"),
+            booking.showtimeId,
+            "confirmed"
         );
 
         return res.status(200).json({
