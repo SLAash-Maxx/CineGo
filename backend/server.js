@@ -5,6 +5,7 @@ const http = require("http");
 const { Server } = require("socket.io");
 
 const app = require("./app");
+const { seatSocketAuth } = require("./middleware/seatSocketAuth");
 const connectDB = require("./config/db");
 
 const {
@@ -33,6 +34,9 @@ const io = new Server(server, {
 });
 
 app.set("io", io);
+
+// Authenticate clients before registering socket events.
+io.use(seatSocketAuth);
 
 io.on("connection", (socket) => {
 
