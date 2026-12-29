@@ -33,18 +33,32 @@ export const getCinemaById = async (id) => {
     return response.data;
 };
 
+const TOKEN_KEY = "cinego_token";
+
+const getAuthConfig = () => {
+    if (api.defaults?.headers?.common?.Authorization) {
+        return {};
+    }
+    try {
+        const token = localStorage.getItem(TOKEN_KEY);
+        return token ? { headers: { Authorization: `Bearer ${token}` } } : {};
+    } catch {
+        return {};
+    }
+};
+
 export const createCinema = async (payload) => {
-    const response = await api.post("/api/cinemas", payload);
+    const response = await api.post("/api/cinemas", payload, getAuthConfig());
     return response.data;
 };
 
 export const updateCinema = async (id, payload) => {
-    const response = await api.put(`/api/cinemas/${id}`, payload);
+    const response = await api.put(`/api/cinemas/${id}`, payload, getAuthConfig());
     return response.data;
 };
 
 export const deactivateCinema = async (id) => {
-    const response = await api.delete(`/api/cinemas/${id}`);
+    const response = await api.delete(`/api/cinemas/${id}`, getAuthConfig());
     return response.data;
 };
 
@@ -63,16 +77,16 @@ export const getHallsByCinema = async (cinemaId, params = {}) => {
 };
 
 export const createHall = async (payload) => {
-    const response = await api.post("/api/halls", payload);
+    const response = await api.post("/api/halls", payload, getAuthConfig());
     return response.data;
 };
 
 export const updateHall = async (id, payload) => {
-    const response = await api.put(`/api/halls/${id}`, payload);
+    const response = await api.put(`/api/halls/${id}`, payload, getAuthConfig());
     return response.data;
 };
 
 export const deactivateHall = async (id) => {
-    const response = await api.delete(`/api/halls/${id}`);
+    const response = await api.delete(`/api/halls/${id}`, getAuthConfig());
     return response.data;
 };

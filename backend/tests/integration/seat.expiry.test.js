@@ -450,6 +450,191 @@ describeDB("Seat Expiry Integration Tests", function () {
     });
 
 
+
+    it("should allow only one concurrent expired seat reclaim", async function () {
+
+        await createReservation(seatA);
+
+        const thirdUserId = objectId();
+
+        const customers = [
+            anotherUserId,
+            thirdUserId
+        ];
+
+        const results = await Promise.allSettled(
+            customers.map((customer) =>
+                holdSeats(
+                    String(customer),
+                    requestData([seatA])
+                )
+            )
+        );
+
+        const successful = results.filter(
+            (result) => result.status === "fulfilled"
+        );
+
+        const failed = results.filter(
+            (result) => result.status === "rejected"
+        );
+
+        assert.equal(successful.length, 1);
+        assert.equal(failed.length, 1);
+
+        assert.equal(
+            failed[0].reason.statusCode,
+            409
+        );
+
+        assert.equal(successful[0].value.success, true);
+
+        const winnerIndex = results.findIndex(
+            (result) => result.status === "fulfilled"
+        );
+
+        const reservation = await findReservation(seatA);
+
+        assert.ok(reservation);
+        assert.equal(reservation.status, "held");
+
+        assert.equal(
+            String(reservation.userId),
+            String(customers[winnerIndex])
+        );
+
+        assert.notEqual(
+            String(reservation.userId),
+            String(userId)
+        );
+
+        assert.ok(
+            reservation.expiresAt.getTime() > Date.now()
+        );
+
+        assert.equal(
+            await SeatReservation.countDocuments({
+                showtimeId,
+                seatId: seatA._id
+            }),
+            1
+        );
+    });
+
+    it("should limit hold expiry to showtime start", async function () {
+
+        const startTime = new Date(
+            Date.now() + 120000
+        );
+
+        const updated = await mongoose.connection
+            .collection("showtimes")
+            .updateOne(
+                { _id: showtimeId },
+                { $set: { startTime } }
+            );
+
+        assert.equal(updated.matchedCount, 1);
+
+        const result = await holdSeats(
+            String(userId),
+            requestData([seatA])
+        );
+
+        assert.equal(result.success, true);
+
+        const reservation = await findReservation(seatA);
+
+        assert.ok(reservation);
+
+        assert.equal(
+            reservation.expiresAt.getTime(),
+            startTime.getTime()
+        );
+
+        assert.equal(
+            new Date(result.data.expiresAt).getTime(),
+            startTime.getTime()
+        );
+
+        assert.ok(
+            reservation.expiresAt.getTime() > Date.now()
+        );
+
+        assert.equal(
+            String(reservation.userId),
+            String(userId)
+        );
+    });
+
+    it("should reclaim multiple expired seats atomically", async function () {
+
+        await createReservation(seatA);
+        await createReservation(seatB);
+
+        const activeExpiry = new Date(
+            cutoff.getTime() + HOLD_DURATION
+        );
+
+        await createReservation(seatC, {
+            expiresAt: activeExpiry
+        });
+
+        const result = await holdSeats(
+            String(anotherUserId),
+            requestData([seatA, seatB])
+        );
+
+        assert.equal(result.success, true);
+        assert.equal(result.data.totalSeats, 2);
+
+        for (const seat of [seatA, seatB]) {
+
+            const reservation = await findReservation(seat);
+
+            assert.ok(reservation);
+
+            assert.equal(
+                String(reservation.userId),
+                String(anotherUserId)
+            );
+
+            assert.equal(reservation.status, "held");
+
+            assert.ok(
+                reservation.expiresAt.getTime() > Date.now()
+            );
+
+            assert.equal(
+                reservation.expiresAt.getTime(),
+                new Date(result.data.expiresAt).getTime()
+            );
+        }
+
+        const protectedSeat = await findReservation(seatC);
+
+        assert.ok(protectedSeat);
+
+        assert.equal(
+            String(protectedSeat.userId),
+            String(userId)
+        );
+
+        assert.equal(protectedSeat.status, "held");
+
+        assert.equal(
+            protectedSeat.expiresAt.getTime(),
+            activeExpiry.getTime()
+        );
+
+        assert.equal(
+            await SeatReservation.countDocuments({
+                showtimeId
+            }),
+            3
+        );
+    });
+
     // REAL-TIME EXPIRY DATA TESTS
 
     describe("Real-time expiry cleanup data", function () {

@@ -154,6 +154,47 @@
     flex-wrap: wrap;
 }
 
+.cg-customer-card-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.cg-customer-showtimes-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--background);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    transition: border-color 0.2s, color 0.2s;
+}
+
+.cg-customer-showtimes-link:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+.cg-customer-hall-showtimes-link {
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 0.78rem;
+    font-weight: 600;
+    transition: border-color 0.2s, color 0.2s;
+}
+
+.cg-customer-hall-showtimes-link:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
 .cg-customer-cinema-title-row {
     display: flex;
     align-items: center;

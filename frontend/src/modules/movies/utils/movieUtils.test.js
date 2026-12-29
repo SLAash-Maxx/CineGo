@@ -4,6 +4,7 @@ import {
     extractUniqueGenres,
     extractUniqueLanguages,
     filterAndSortMovies,
+    formatDuration,
     formatReleaseDate,
     getTitleInitials,
     getYouTubeEmbedUrl,
@@ -172,6 +173,15 @@ describe("Movie Utilities - URLs, Trailers & Display Formatting", () => {
         assert.equal(formatReleaseDate("invalid", { fallback: "-" }), "-");
         assert.equal(formatReleaseDate("", { fallback: "" }), "");
     });
+
+    it("formats movie durations into hours and minutes with fallback", () => {
+        assert.equal(formatDuration(138), "2h 18m");
+        assert.equal(formatDuration(124), "2h 04m");
+        assert.equal(formatDuration(120), "2h 00m");
+        assert.equal(formatDuration(45), "45m");
+        assert.equal(formatDuration(0), "-");
+        assert.equal(formatDuration(null), "-");
+    });
 });
 
 describe("Movie Utilities - Catalog Filtering, Sorting & Related Movies", () => {
@@ -271,8 +281,8 @@ describe("Movie Utilities - Catalog Filtering, Sorting & Related Movies", () => 
         const related = pickRelatedMovies(sampleMovies[0], sampleMovies, 2);
 
         assert.equal(related.length, 2);
-        assert.equal(related[0]._id, "3"); // shares Thriller genre (score 2)
-        assert.equal(related[1]._id, "2"); // shares now_showing status (score 1)
+        assert.equal(related[0]._id, "3");
+        assert.equal(related[1]._id, "2");
         assert.equal(
             related.some((m) => m._id === "1" || m._id === "4"),
             false
