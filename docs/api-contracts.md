@@ -216,6 +216,7 @@ be sent to authorized users or admins.
 | POST | /api/auth/login | public | Returns `{ token, user }` |
 | GET | /api/users/me | logged in | Own profile |
 | PUT | /api/users/me | logged in | Update `name`, `phone` only |
+| GET | /api/users | admin | List users, 10 per page. Optional `q` (name or email), `role`, `status`, `page`. Returns `{ users, total, page, pages }` |
 
 Send `Authorization: Bearer <token>` on protected routes.
 
