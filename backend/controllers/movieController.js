@@ -18,11 +18,13 @@ const isValidHttpUrl = (value) => {
 };
 
 const validateMovieInput = (body, { isPartial = false } = {}) => {
+    const safeBody =
+        body && typeof body === "object" && !Array.isArray(body) ? body : {};
     const errors = [];
     const data = {};
 
-    if (!isPartial || body.title !== undefined) {
-        const title = typeof body.title === "string" ? body.title.trim() : "";
+    if (!isPartial || safeBody.title !== undefined) {
+        const title = typeof safeBody.title === "string" ? safeBody.title.trim() : "";
         if (!title) {
             errors.push("Movie title is required");
         } else if (title.length > 200) {
@@ -32,8 +34,9 @@ const validateMovieInput = (body, { isPartial = false } = {}) => {
         }
     }
 
-    if (!isPartial || body.description !== undefined) {
-        const description = typeof body.description === "string" ? body.description.trim() : "";
+    if (!isPartial || safeBody.description !== undefined) {
+        const description =
+            typeof safeBody.description === "string" ? safeBody.description.trim() : "";
         if (!description) {
             errors.push("Movie description is required");
         } else if (description.length > 2000) {
@@ -43,33 +46,42 @@ const validateMovieInput = (body, { isPartial = false } = {}) => {
         }
     }
 
-    if (!isPartial || body.genre !== undefined) {
-        if (!Array.isArray(body.genre) || body.genre.length === 0) {
+    if (!isPartial || safeBody.genre !== undefined) {
+        if (!Array.isArray(safeBody.genre) || safeBody.genre.length === 0) {
             errors.push("Genre must be a non-empty list");
         } else {
-            const cleanedGenres = body.genre
+            const cleanedGenres = safeBody.genre
                 .filter((item) => typeof item === "string")
                 .map((item) => item.trim())
                 .filter(Boolean);
 
-            if (cleanedGenres.length === 0 || cleanedGenres.length !== body.genre.length) {
+            if (cleanedGenres.length === 0 || cleanedGenres.length !== safeBody.genre.length) {
                 errors.push("Each genre must be a valid non-empty string");
             } else {
-                data.genre = cleanedGenres;
+                const seen = new Set();
+                const uniqueGenres = [];
+                for (const item of cleanedGenres) {
+                    const normalized = item.toLowerCase();
+                    if (!seen.has(normalized)) {
+                        seen.add(normalized);
+                        uniqueGenres.push(item);
+                    }
+                }
+                data.genre = uniqueGenres;
             }
         }
     }
 
-    if (!isPartial || body.duration !== undefined) {
+    if (!isPartial || safeBody.duration !== undefined) {
         if (
-            body.duration === undefined ||
-            body.duration === null ||
-            body.duration === "" ||
-            typeof body.duration === "boolean"
+            safeBody.duration === undefined ||
+            safeBody.duration === null ||
+            safeBody.duration === "" ||
+            typeof safeBody.duration === "boolean"
         ) {
             errors.push("Duration is required");
         } else {
-            const parsedDuration = Number(body.duration);
+            const parsedDuration = Number(safeBody.duration);
             if (!Number.isInteger(parsedDuration) || parsedDuration < 1 || parsedDuration > 600) {
                 errors.push("Duration must be a whole number between 1 and 600 minutes");
             } else {
@@ -78,8 +90,8 @@ const validateMovieInput = (body, { isPartial = false } = {}) => {
         }
     }
 
-    if (!isPartial || body.language !== undefined) {
-        const language = typeof body.language === "string" ? body.language.trim() : "";
+    if (!isPartial || safeBody.language !== undefined) {
+        const language = typeof safeBody.language === "string" ? safeBody.language.trim() : "";
         if (!language) {
             errors.push("Language is required");
         } else if (language.length > 100) {
@@ -89,22 +101,35 @@ const validateMovieInput = (body, { isPartial = false } = {}) => {
         }
     }
 
-    if (!isPartial || body.releaseDate !== undefined) {
-        if (!body.releaseDate) {
+    if (!isPartial || safeBody.releaseDate !== undefined) {
+        const rawDate = safeBody.releaseDate;
+        if (
+            rawDate === undefined ||
+            rawDate === null ||
+            (typeof rawDate === "string" && !rawDate.trim())
+        ) {
             errors.push("Release date is required");
         } else {
-            const parsedDate = new Date(body.releaseDate);
-            if (Number.isNaN(parsedDate.getTime())) {
+            const isSupportedDateType =
+                typeof rawDate === "string" ||
+                rawDate instanceof Date ||
+                (typeof rawDate === "number" && Number.isFinite(rawDate));
+            if (!isSupportedDateType) {
                 errors.push("Release date must be a valid date");
             } else {
-                data.releaseDate = parsedDate;
+                const parsedDate = new Date(rawDate);
+                if (Number.isNaN(parsedDate.getTime())) {
+                    errors.push("Release date must be a valid date");
+                } else {
+                    data.releaseDate = parsedDate;
+                }
             }
         }
     }
 
-    if (!isPartial || body.posterUrl !== undefined) {
-        const posterUrl = typeof body.posterUrl === "string" ? body.posterUrl.trim() : "";
-        if (body.posterUrl !== undefined && typeof body.posterUrl !== "string") {
+    if (!isPartial || safeBody.posterUrl !== undefined) {
+        const posterUrl = typeof safeBody.posterUrl === "string" ? safeBody.posterUrl.trim() : "";
+        if (safeBody.posterUrl !== undefined && typeof safeBody.posterUrl !== "string") {
             errors.push("Poster URL must be a string");
         } else if (!isValidHttpUrl(posterUrl)) {
             errors.push("Poster URL must be a valid http or https URL");
@@ -113,9 +138,10 @@ const validateMovieInput = (body, { isPartial = false } = {}) => {
         }
     }
 
-    if (!isPartial || body.trailerUrl !== undefined) {
-        const trailerUrl = typeof body.trailerUrl === "string" ? body.trailerUrl.trim() : "";
-        if (body.trailerUrl !== undefined && typeof body.trailerUrl !== "string") {
+    if (!isPartial || safeBody.trailerUrl !== undefined) {
+        const trailerUrl =
+            typeof safeBody.trailerUrl === "string" ? safeBody.trailerUrl.trim() : "";
+        if (safeBody.trailerUrl !== undefined && typeof safeBody.trailerUrl !== "string") {
             errors.push("Trailer URL must be a string");
         } else if (!isValidHttpUrl(trailerUrl)) {
             errors.push("Trailer URL must be a valid http or https URL");
@@ -124,9 +150,9 @@ const validateMovieInput = (body, { isPartial = false } = {}) => {
         }
     }
 
-    if (!isPartial || body.status !== undefined) {
-        const status = body.status !== undefined ? body.status : "coming_soon";
-        if (!ALLOWED_STATUSES.includes(status)) {
+    if (!isPartial || safeBody.status !== undefined) {
+        const status = safeBody.status !== undefined ? safeBody.status : "coming_soon";
+        if (typeof status !== "string" || !ALLOWED_STATUSES.includes(status)) {
             errors.push("Status must be coming_soon, now_showing, or inactive");
         } else {
             data.status = status;
@@ -141,8 +167,8 @@ const getMovies = async (req, res) => {
         const { search, genre, status, includeInactive } = req.query;
         const filter = {};
 
-        if (status) {
-            if (!ALLOWED_STATUSES.includes(status)) {
+        if (status !== undefined && status !== "") {
+            if (typeof status !== "string" || !ALLOWED_STATUSES.includes(status)) {
                 return res.status(400).json({
                     success: false,
                     message: "Invalid movie status filter",
@@ -154,11 +180,11 @@ const getMovies = async (req, res) => {
             filter.status = { $ne: "inactive" };
         }
 
-        if (genre && genre.trim()) {
+        if (typeof genre === "string" && genre.trim()) {
             filter.genre = { $regex: new RegExp(`^${escapeRegex(genre.trim())}$`, "i") };
         }
 
-        if (search && search.trim()) {
+        if (typeof search === "string" && search.trim()) {
             const searchRegex = new RegExp(escapeRegex(search.trim()), "i");
             filter.$or = [
                 { title: searchRegex },
