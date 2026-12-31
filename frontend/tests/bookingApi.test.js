@@ -668,3 +668,136 @@ test("propagates booking network failures", async () => {
         /Network Error/
     );
 });
+
+const secondResponseSeatId = "507f1f77bcf86cd799439019";
+
+const invalidBookingEntityResponses = [
+    {
+        name: "mismatched showtime",
+        overrides: { showtimeId: bookingId },
+        expected: /mismatched showtime/
+    },
+    {
+        name: "missing showtime",
+        overrides: { showtimeId: undefined },
+        expected: /mismatched showtime/
+    },
+    {
+        name: "invalid showtime type",
+        overrides: { showtimeId: 123 },
+        expected: /mismatched showtime/
+    },
+    {
+        name: "missing seat collection",
+        overrides: { seatIds: undefined },
+        expected: /invalid seat details/
+    },
+    {
+        name: "invalid seat collection",
+        overrides: { seatIds: seatId },
+        expected: /invalid seat details/
+    },
+    {
+        name: "empty seat collection",
+        overrides: { seatIds: [] },
+        expected: /invalid seat details/
+    },
+    {
+        name: "unexpected additional seat",
+        overrides: {
+            seatIds: [seatId, secondResponseSeatId]
+        },
+        expected: /invalid seat details/
+    },
+    {
+        name: "mismatched seat",
+        overrides: {
+            seatIds: [secondResponseSeatId]
+        },
+        expected: /mismatched seats/
+    },
+    {
+        name: "invalid seat ID type",
+        overrides: { seatIds: [123] },
+        expected: /mismatched seats/
+    },
+    {
+        name: "sparse seat collection",
+        overrides: { seatIds: new Array(1) },
+        expected: /mismatched seats/
+    }
+];
+
+for (const scenario of invalidBookingEntityResponses) {
+    test(`rejects booking response with ${scenario.name}`, async () => {
+        mockBookingResponse(() =>
+            createBookingResponse(scenario.overrides)
+        );
+
+        await assert.rejects(
+            () => bookingApi.createLiveBooking(selection),
+            scenario.expected
+        );
+    });
+}
+
+test("rejects duplicate returned seat IDs", async () => {
+    mockBookingResponse(() =>
+        createBookingResponse({
+            seatIds: [seatId, seatId]
+        })
+    );
+
+    await assert.rejects(
+        () => bookingApi.createLiveBooking({
+            showtimeId,
+            seatIds: [seatId, secondResponseSeatId]
+        }),
+        /mismatched seats/
+    );
+});
+
+test("accepts matching seats in a different order", async () => {
+    mockBookingResponse(() =>
+        createBookingResponse({
+            seatIds: [secondResponseSeatId, seatId]
+        })
+    );
+
+    const result = await bookingApi.createLiveBooking({
+        showtimeId,
+        seatIds: [seatId, secondResponseSeatId]
+    });
+
+    assert.equal(result._id, bookingId);
+});
+
+test("accepts matching uppercase response IDs", async () => {
+    mockBookingResponse(() =>
+        createBookingResponse({
+            showtimeId: showtimeId.toUpperCase(),
+            seatIds: [seatId.toUpperCase()]
+        })
+    );
+
+    const result =
+        await bookingApi.createLiveBooking(selection);
+
+    assert.equal(result._id, bookingId);
+});
+
+test("rejects case-insensitive duplicate returned seats", async () => {
+    mockBookingResponse(() =>
+        createBookingResponse({
+            seatIds: [seatId, seatId.toUpperCase()]
+        })
+    );
+
+    await assert.rejects(
+        () => bookingApi.createLiveBooking({
+            showtimeId,
+            seatIds: [seatId, secondResponseSeatId]
+        }),
+        /mismatched seats/
+    );
+});

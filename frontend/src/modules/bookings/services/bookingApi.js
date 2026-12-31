@@ -68,5 +68,48 @@ export async function createLiveBooking(selection, options = {}) {
         throw new Error("Invalid booking creation response.");
     }
 
+    if (
+        typeof booking.showtimeId !== "string" ||
+        booking.showtimeId.toLowerCase() !==
+            validatedSelection.showtimeId
+    ) {
+        throw new Error(
+            "Booking response contains a mismatched showtime."
+        );
+    }
+
+    if (
+        !Array.isArray(booking.seatIds) ||
+        booking.seatIds.length !==
+            validatedSelection.seatIds.length
+    ) {
+        throw new Error(
+            "Booking response contains invalid seat details."
+        );
+    }
+
+    const returnedSeatIds = Array.from(
+        booking.seatIds,
+        (seatId) =>
+            typeof seatId === "string"
+                ? seatId.toLowerCase()
+                : null
+    );
+
+    const expectedSeatIds = new Set(
+        validatedSelection.seatIds
+    );
+
+    if (
+        new Set(returnedSeatIds).size !== returnedSeatIds.length ||
+        returnedSeatIds.some(
+            (seatId) => !expectedSeatIds.has(seatId)
+        )
+    ) {
+        throw new Error(
+            "Booking response contains mismatched seats."
+        );
+    }
+
     return booking;
 }

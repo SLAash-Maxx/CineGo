@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import {Link,useLocation,useNavigate} from "react-router-dom";
 import {Film,MapPin,CalendarDays,Clock,Armchair,ArrowLeft,} from "lucide-react";
 import BookingSummary from "../components/BookingSummary";
-import { getCheckoutData } from "../services/bookingApi";
+import {getCheckoutData,createLiveBooking} from "../services/bookingApi";
 import "./Checkout.css";
 import { calculateBookingTotal } from "../utils/bookingPricing";
 import PaymentForm from "../components/PaymentForm";
@@ -20,10 +20,24 @@ function Checkout() {
     const [paymentError, setPaymentError] = useState("");
     const [paymentResult, setPaymentResult] = useState(null);
     const paymentLock = useRef(false);
+    const [liveBooking, setLiveBooking] = useState(null);
+    const [creatingBooking, setCreatingBooking] = useState(false);
+    const [bookingCreationError, setBookingCreationError] = useState("");
+    const [bookingOutcomeUnknown, setBookingOutcomeUnknown] = useState(false);
+
+    const bookingCreationLock = useRef(false);
+    const checkoutVersion = useRef(0);
 
     useEffect(() => {
         let active = true;
         const controller = new AbortController();
+        checkoutVersion.current += 1;
+        bookingCreationLock.current = false;
+
+        setLiveBooking(null);
+        setCreatingBooking(false);
+        setBookingCreationError("");
+        setBookingOutcomeUnknown(false);
 
         setLoading(true);
         setBooking(null);
@@ -45,6 +59,7 @@ function Checkout() {
 
         return () => {
             active = false;
+            checkoutVersion.current += 1;
             controller.abort();
         };
     }, [location.state]);
@@ -102,6 +117,65 @@ function Checkout() {
         location.state == null &&
         import.meta.env.DEV &&
         import.meta.env.VITE_BOOKING_MOCK === "true";
+
+    async function handleCreateLiveBooking() {
+        if (
+            booking.simulated !== false ||
+            bookingCreationLock.current ||
+            liveBooking ||
+            bookingOutcomeUnknown
+        ) {
+            return;
+        }
+
+        const requestVersion = checkoutVersion.current;
+
+        bookingCreationLock.current = true;
+        setCreatingBooking(true);
+        setBookingCreationError("");
+
+        try {
+            const result = await createLiveBooking({
+                showtimeId: booking.showtimeId,
+                seatIds: booking.selectedSeats.map(
+                    (seat) => seat._id
+                )
+            });
+
+            if (requestVersion !== checkoutVersion.current) {
+                return;
+            }
+
+            setLiveBooking(result);
+
+        } catch (err) {
+            if (requestVersion !== checkoutVersion.current) {
+                return;
+            }
+
+            const status = err.response?.status;
+
+            if ([400, 401, 403, 404, 409, 422].includes(status)) {
+                setBookingCreationError(
+                    err.response?.data?.message ||
+                    "Unable to create booking. Please review your selection."
+                );
+
+                bookingCreationLock.current = false;
+            } else {
+                setBookingOutcomeUnknown(true);
+
+                setBookingCreationError(
+                    "Booking status could not be confirmed. " +
+                    "Check My Bookings before attempting another booking."
+                );
+            }
+        } finally {
+            if (requestVersion === checkoutVersion.current) {
+                setCreatingBooking(false);
+            }
+        }
+    }
 
     async function handlePayment() {
         if (
@@ -190,13 +264,22 @@ function Checkout() {
 
             {!booking.simulated && (
                 <div className="bk-preview-notice" role="status">
-                    <strong>Booking Preview</strong>
-                    <p>
-                        Your selected seats and showtime details
-                        are displayed for review only.
-                        Payment and booking confirmation are
-                        currently unavailable.
-                    </p>
+                    <strong>
+                        {liveBooking ? "Booking Created" : "Live Checkout"}
+                    </strong>
+
+                    {liveBooking ? (
+                        <p>
+                            Your pending booking has been created.
+                            Payment confirmation is not yet available.
+                        </p>
+                    ) : (
+                        <p>
+                            Review your selected seats and create
+                            your pending booking.
+                            No real payment will be charged.
+                        </p>
+                    )}
                 </div>
             )}
 
@@ -206,6 +289,32 @@ function Checkout() {
                     <p>
                         This is a simulated booking.
                         No real payment will be processed.
+                    </p>
+                </div>
+            )}
+
+            {bookingCreationError && (
+                <p role="alert" className="bk-payment-error">
+                    {bookingCreationError}
+                </p>
+            )}
+
+            {liveBooking && (
+                <div className="bk-payment-success" role="status">
+                    <h3>Pending Booking Created</h3>
+
+                    <p>
+                        Booking Reference: {liveBooking.bookingReference}
+                    </p>
+
+                    <p>Booking Status: Pending</p>
+                    <p>Payment Status: Pending</p>
+
+                    <p>
+                        Total Amount: {new Intl.NumberFormat("en-LK", {
+                            style: "currency",
+                            currency: "LKR"
+                        }).format(liveBooking.totalAmount)}
                     </p>
                 </div>
             )}
@@ -307,9 +416,32 @@ function Checkout() {
                     <BookingSummary
                         ticketPrice={booking.ticketPrice}
                         seatCount={seatCount}
-                        totalAmount={totalAmount}
-                        paymentDisabled={!paymentEnabled}
-                        onContinue={() => setShowPayment(true)}
+                        totalAmount={liveBooking?.totalAmount ?? totalAmount}
+                        processing={creatingBooking}
+                        paymentDisabled={
+                            booking.simulated
+                                ? !paymentEnabled
+                                : Boolean(liveBooking) || bookingOutcomeUnknown
+                        }
+                        buttonLabel={
+                            booking.simulated
+                                ? "Continue to Payment"
+                                : liveBooking
+                                    ? "Booking Created"
+                                    : "Create Pending Booking"
+                        }
+                        disabledMessage={
+                            bookingOutcomeUnknown
+                                ? "Booking outcome is uncertain. Do not retry yet."
+                                : liveBooking
+                                    ? "Payment integration is pending."
+                                    : undefined
+                        }
+                        onContinue={
+                            booking.simulated
+                                ? () => setShowPayment(true)
+                                : handleCreateLiveBooking
+                        }
                     />
                 )}
 
