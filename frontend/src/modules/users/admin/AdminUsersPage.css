@@ -58,3 +58,20 @@
     align-items: center;
     gap: 12px;
 }
+
+.admin-users-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.admin-users-form select {
+    display: block;
+    width: 100%;
+    margin: 8px 0 16px;
+    padding: 10px 12px;
+    background: var(--background);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
