@@ -2,12 +2,13 @@ import { useEffect, useState, useRef } from "react";
 import {Link,useLocation,useNavigate} from "react-router-dom";
 import {Film,MapPin,CalendarDays,Clock,Armchair,ArrowLeft,} from "lucide-react";
 import BookingSummary from "../components/BookingSummary";
-import {getCheckoutData,createLiveBooking} from "../services/bookingApi";
+import {getCheckoutData,createLiveBooking,processLivePayment,recoverLivePayment,getLiveBookingTicket} from "../services/bookingApi";
 import "./Checkout.css";
 import { calculateBookingTotal } from "../utils/bookingPricing";
 import PaymentForm from "../components/PaymentForm";
 import { processSimulatedPayment } from "../services/paymentService";
 import { createBookingConfirmation } from "../utils/bookingConfirmation";
+
 
 function Checkout() {
     const location = useLocation();
@@ -20,6 +21,15 @@ function Checkout() {
     const [paymentError, setPaymentError] = useState("");
     const [paymentResult, setPaymentResult] = useState(null);
     const paymentLock = useRef(false);
+    const [paymentOutcomeUnknown, setPaymentOutcomeUnknown] = useState(false);
+    const [paidBooking, setPaidBooking] = useState(null);
+    const [recoveringPayment, setRecoveringPayment] = useState(false);
+    const [recoveryMessage, setRecoveryMessage] = useState("");
+    const [recoveryOutcome, setRecoveryOutcome] = useState(null);
+    const recoveryLock = useRef(false);
+    const [loadingTicket, setLoadingTicket] = useState(false);
+    const [ticketError, setTicketError] = useState("");
+    const ticketLock = useRef(false);
     const [liveBooking, setLiveBooking] = useState(null);
     const [creatingBooking, setCreatingBooking] = useState(false);
     const [bookingCreationError, setBookingCreationError] = useState("");
@@ -38,6 +48,21 @@ function Checkout() {
         setCreatingBooking(false);
         setBookingCreationError("");
         setBookingOutcomeUnknown(false);
+        paymentLock.current = false;
+
+        setProcessing(false);
+        setPaymentOutcomeUnknown(false);
+        setPaidBooking(null);
+        setRecoveringPayment(false);
+        setRecoveryMessage("");
+        setRecoveryOutcome(null);
+        recoveryLock.current = false;
+        setLoadingTicket(false);
+        setTicketError("");
+        ticketLock.current = false;
+
+        setPaymentResult(null);
+        setPaymentError("");
 
         setLoading(true);
         setBooking(null);
@@ -112,11 +137,22 @@ function Checkout() {
         );
     }
 
-    const paymentEnabled =
+    const demoPaymentEnabled =
         booking?.simulated === true &&
         location.state == null &&
         import.meta.env.DEV &&
         import.meta.env.VITE_BOOKING_MOCK === "true";
+
+    const livePaymentEnabled =
+        booking?.simulated === false &&
+        Boolean(liveBooking) &&
+        liveBooking.bookingStatus === "pending" &&
+        liveBooking.paymentStatus === "pending" &&
+        !paidBooking &&
+        !paymentOutcomeUnknown;
+
+    const paymentEnabled =
+        demoPaymentEnabled || livePaymentEnabled;
 
     async function handleCreateLiveBooking() {
         if (
@@ -177,23 +213,183 @@ function Checkout() {
         }
     }
 
+    async function handleViewTicket() {
+        if (
+            !paidBooking ||
+            booking?.simulated !== false ||
+            processing ||
+            recoveringPayment ||
+            ticketLock.current
+        ) {
+            return;
+        }
+
+        const requestVersion = checkoutVersion.current;
+
+        ticketLock.current = true;
+        setLoadingTicket(true);
+        setTicketError("");
+
+        try {
+            const confirmation = await getLiveBookingTicket(
+                paidBooking,
+                booking
+            );
+
+            if (requestVersion !== checkoutVersion.current) {
+                return;
+            }
+
+            navigate("/booking/confirmation", {
+                state: { confirmation },
+                replace: true
+            });
+
+        } catch {
+            if (requestVersion !== checkoutVersion.current) {
+                return;
+            }
+
+            setTicketError(
+                "Your payment is confirmed, but the digital " +
+                "ticket could not be retrieved. Please try " +
+                "viewing your ticket again. Do not pay again."
+            );
+
+        } finally {
+            if (requestVersion === checkoutVersion.current) {
+                ticketLock.current = false;
+                setLoadingTicket(false);
+            }
+        }
+    }
+
+    async function handleRecoverPayment() {
+        if (
+            !liveBooking ||
+            !paymentOutcomeUnknown ||
+            processing ||
+            recoveryLock.current ||
+            paidBooking
+        ) {
+            return;
+        }
+
+        const requestVersion = checkoutVersion.current;
+
+        recoveryLock.current = true;
+        setRecoveringPayment(true);
+        setRecoveryMessage("");
+        setPaymentError("");
+
+        try {
+            const result = await recoverLivePayment(
+                liveBooking
+            );
+
+            if (requestVersion !== checkoutVersion.current) {
+                return;
+            }
+
+            setRecoveryOutcome(result.outcome);
+            setLiveBooking(result.booking);
+
+            if (result.outcome === "confirmed") {
+                setPaidBooking(result.booking);
+                setPaymentOutcomeUnknown(false);
+                setShowPayment(false);
+
+                setRecoveryMessage(
+                    "Payment verified successfully. " +
+                    "Your booking is confirmed."
+                );
+
+                return;
+            }
+
+            if (result.outcome === "pending") {
+                setRecoveryMessage(
+                    "Your booking is still pending. " +
+                    "The previous payment may still be processing. " +
+                    "Please verify the status again later."
+                );
+
+                return;
+            }
+
+            if (result.outcome === "expired") {
+                setRecoveryMessage(
+                    "Your pending booking has expired. " +
+                    "Payment remains blocked. " +
+                    "Verify the status again before making a new booking."
+                );
+
+                return;
+            }
+
+            if (result.outcome === "cancelled") {
+                setRecoveryMessage(
+                    "Your booking has been cancelled. " +
+                    "Payment is no longer available."
+                );
+            }
+
+        } catch (err) {
+            if (requestVersion !== checkoutVersion.current) {
+                return;
+            }
+
+            setRecoveryMessage(
+                "Unable to verify payment status. " +
+                "Please try checking the status again."
+            );
+
+        } finally {
+            if (requestVersion === checkoutVersion.current) {
+                recoveryLock.current = false;
+                setRecoveringPayment(false);
+            }
+        }
+    }
+
     async function handlePayment() {
         if (
             !paymentEnabled ||
             paymentLock.current ||
-            paymentResult
+            paymentResult ||
+            paidBooking ||
+            paymentOutcomeUnknown
         ) {
             return;
         }
+
+        const requestVersion = checkoutVersion.current;
 
         paymentLock.current = true;
         setProcessing(true);
         setPaymentError("");
 
         try {
+            if (booking.simulated === false) {
+                const result = await processLivePayment(liveBooking);
+
+                if (requestVersion !== checkoutVersion.current) {
+                    return;
+                }
+
+                setPaidBooking(result);
+                setShowPayment(false);
+
+                return;
+            }
+
             const result = await processSimulatedPayment({
                 totalAmount
             });
+
+            if (requestVersion !== checkoutVersion.current) {
+                return;
+            }
 
             const confirmation = createBookingConfirmation(
                 booking,
@@ -208,13 +404,40 @@ function Checkout() {
             });
 
         } catch (err) {
-            setPaymentError(
-                err.message || "Payment failed. Please try again."
-            );
+            if (requestVersion !== checkoutVersion.current) {
+                return;
+            }
 
-            paymentLock.current = false;
+            const status = err.response?.status;
+
+            if (
+                booking.simulated === false &&
+                ![400, 401, 403, 404, 422].includes(status)
+            ) {
+                setPaymentOutcomeUnknown(true);
+
+                setPaymentError(
+                    "Payment status could not be confirmed. " +
+                    "Do not submit another payment until " +
+                    "the booking status has been checked."
+                );
+
+                setShowPayment(false);
+
+            } else {
+                setPaymentError(
+                    err.response?.data?.message ||
+                    err.message ||
+                    "Payment failed. Please try again."
+                );
+
+                paymentLock.current = false;
+            }
+
         } finally {
-            setProcessing(false);
+            if (requestVersion === checkoutVersion.current) {
+                setProcessing(false);
+            }
         }
     }
 
@@ -265,13 +488,28 @@ function Checkout() {
             {!booking.simulated && (
                 <div className="bk-preview-notice" role="status">
                     <strong>
-                        {liveBooking ? "Booking Created" : "Live Checkout"}
+                        {paidBooking
+                            ? "Payment Completed"
+                            : liveBooking
+                                ? "Booking Created"
+                                : "Live Checkout"}
                     </strong>
 
-                    {liveBooking ? (
+                    {paidBooking ? (
+                        <p>
+                            Your simulated payment was successful.
+                            Your booking is confirmed.
+                        </p>
+                    ) : paymentOutcomeUnknown ? (
+                        <p>
+                            Payment status requires verification.
+                            Do not submit another payment.
+                        </p>
+                    ) : liveBooking ? (
                         <p>
                             Your pending booking has been created.
-                            Payment confirmation is not yet available.
+                            Continue to simulated payment.
+                            No real money will be charged.
                         </p>
                     ) : (
                         <p>
@@ -301,14 +539,33 @@ function Checkout() {
 
             {liveBooking && (
                 <div className="bk-payment-success" role="status">
-                    <h3>Pending Booking Created</h3>
+                    <h3>
+                        {paidBooking
+                            ? "Booking Confirmed"
+                            : paymentOutcomeUnknown
+                                ? "Payment Verification Required"
+                                : "Pending Booking Created"}
+                    </h3>
 
                     <p>
                         Booking Reference: {liveBooking.bookingReference}
                     </p>
 
-                    <p>Booking Status: Pending</p>
-                    <p>Payment Status: Pending</p>
+                    <p>
+                        Booking Status: {paidBooking
+                            ? "Confirmed"
+                            : paymentOutcomeUnknown
+                                ? "Unverified"
+                                : "Pending"}
+                    </p>
+
+                    <p>
+                        Payment Status: {paidBooking
+                            ? "Paid"
+                            : paymentOutcomeUnknown
+                                ? "Unverified"
+                                : "Pending"}
+                    </p>
 
                     <p>
                         Total Amount: {new Intl.NumberFormat("en-LK", {
@@ -404,41 +661,123 @@ function Checkout() {
                     </div>
                 </div>
 
+                {!booking.simulated && liveBooking &&
+                    paymentOutcomeUnknown && (
+                    <div className="bk-preview-notice" role="status">
+                        <strong>Payment Verification Required</strong>
+
+                        <p>
+                            Your previous payment outcome is uncertain.
+                            Verify the booking status before continuing.
+                        </p>
+
+                        <button
+                            type="button"
+                            className="bk-btn bk-btn-primary"
+                            onClick={handleRecoverPayment}
+                            disabled={
+                                recoveringPayment ||
+                                processing ||
+                                recoveryOutcome === "cancelled"
+                            }
+                        >
+                            {recoveringPayment
+                                ? "Verifying Payment..."
+                                : "Verify Payment Status"}
+                        </button>
+                    </div>
+                )}
+
+                {recoveryMessage && (
+                    <div
+                        className="bk-preview-notice"
+                        role="status"
+                        aria-live="polite"
+                    >
+                        <p>{recoveryMessage}</p>
+                    </div>
+                )}
+
+                {!booking.simulated && paidBooking && (
+                    <div className="bk-preview-notice">
+                        <strong>Booking Confirmed</strong>
+
+                        <p>
+                            Your simulated payment was successful.
+                            You can now view your digital ticket.
+                        </p>
+
+                        <button
+                            type="button"
+                            className="bk-btn bk-btn-primary"
+                            onClick={handleViewTicket}
+                            disabled={
+                                loadingTicket ||
+                                processing ||
+                                recoveringPayment
+                            }
+                        >
+                            {loadingTicket
+                                ? "Loading Ticket..."
+                                : ticketError
+                                    ? "Retry Ticket Retrieval"
+                                    : "View Digital Ticket"}
+                        </button>
+
+                        {ticketError && (
+                            <p role="alert">
+                                {ticketError}
+                            </p>
+                        )}
+                    </div>
+                )}
+
                 {showPayment && paymentEnabled ? (
                     <PaymentForm
-                        totalAmount={totalAmount}
+                        totalAmount={liveBooking?.totalAmount ?? totalAmount}
                         processing={processing}
-                        completed={Boolean(paymentResult)}
+                        completed={Boolean(paymentResult || paidBooking)}
                         onPay={handlePayment}
                         onCancel={() => setShowPayment(false)}
                     />
                 ) : (
                     <BookingSummary
-                        ticketPrice={booking.ticketPrice}
+                        ticketPrice={
+                            liveBooking
+                                ? liveBooking.totalAmount / seatCount
+                                : booking.ticketPrice
+                        }
                         seatCount={seatCount}
                         totalAmount={liveBooking?.totalAmount ?? totalAmount}
-                        processing={creatingBooking}
+                        processing={creatingBooking || processing}
                         paymentDisabled={
                             booking.simulated
-                                ? !paymentEnabled
-                                : Boolean(liveBooking) || bookingOutcomeUnknown
+                                ? !demoPaymentEnabled || Boolean(paymentResult)
+                                : bookingOutcomeUnknown ||
+                                paymentOutcomeUnknown ||
+                                Boolean(paidBooking) ||
+                                (Boolean(liveBooking) && !livePaymentEnabled)
                         }
                         buttonLabel={
-                            booking.simulated
-                                ? "Continue to Payment"
-                                : liveBooking
-                                    ? "Booking Created"
-                                    : "Create Pending Booking"
+                            paidBooking
+                                ? "Payment Completed"
+                                : paymentOutcomeUnknown
+                                    ? "Verification Required"
+                                    : booking.simulated || liveBooking
+                                        ? "Continue to Payment"
+                                        : "Create Pending Booking"
                         }
                         disabledMessage={
                             bookingOutcomeUnknown
                                 ? "Booking outcome is uncertain. Do not retry yet."
-                                : liveBooking
-                                    ? "Payment integration is pending."
-                                    : undefined
+                                : paymentOutcomeUnknown
+                                    ? "Verify payment status before continuing."
+                                    : paidBooking
+                                        ? "Your booking has been confirmed."
+                                        : undefined
                         }
                         onContinue={
-                            booking.simulated
+                            booking.simulated || liveBooking
                                 ? () => setShowPayment(true)
                                 : handleCreateLiveBooking
                         }
