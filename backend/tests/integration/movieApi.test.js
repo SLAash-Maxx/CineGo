@@ -29,13 +29,10 @@ const createTestToken = (payload, expiresInSeconds = 3600) => {
 
 describe("Movie API Tests", () => {
     let expect;
+    let adminToken;
+    let customerToken;
+    let expiredAdminToken;
     const originals = {};
-    const adminToken = createTestToken({ id: "675f00000000000000000001", role: "admin" });
-    const customerToken = createTestToken({ id: "675f00000000000000000002", role: "customer" });
-    const expiredAdminToken = createTestToken(
-        { id: "675f00000000000000000001", role: "admin" },
-        -60
-    );
 
     before(async () => {
         ({ expect } = await import("chai"));
@@ -43,6 +40,15 @@ describe("Movie API Tests", () => {
         originals.findById = Movie.findById;
         originals.create = Movie.create;
         originals.findByIdAndUpdate = Movie.findByIdAndUpdate;
+    });
+
+    beforeEach(() => {
+        adminToken = createTestToken({ id: "675f00000000000000000001", role: "admin" });
+        customerToken = createTestToken({ id: "675f00000000000000000002", role: "customer" });
+        expiredAdminToken = createTestToken(
+            { id: "675f00000000000000000001", role: "admin" },
+            -60
+        );
     });
 
     afterEach(() => {

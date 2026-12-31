@@ -1,4 +1,6 @@
 const crypto = require("crypto");
+const mongoose = require("mongoose");
+const User = require("../models/User");
 
 const decodeBase64Url = (input) => {
     const normalized = input.replace(/-/g, "+").replace(/_/g, "/");
@@ -47,7 +49,7 @@ const verifyJwtToken = (token, secret) => {
     }
 };
 
-const requireMovieAdmin = (req, res, next) => {
+const requireMovieAdmin = async (req, res, next) => {
     if (req.user) {
         if (req.user.role !== "admin") {
             return res.status(403).json({
@@ -80,7 +82,35 @@ const requireMovieAdmin = (req, res, next) => {
         });
     }
 
-    if (payload.role !== "admin") {
+    let resolvedRole = payload.role;
+    let resolvedUser = payload;
+
+    if (!resolvedRole && payload.sub) {
+        if (!mongoose.Types.ObjectId.isValid(payload.sub)) {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid or expired authentication token",
+                errors: []
+            });
+        }
+
+        try {
+            const user = await User.findById(payload.sub).select("role status");
+            if (!user || user.status !== "active") {
+                return res.status(401).json({
+                    success: false,
+                    message: "Account not available",
+                    errors: []
+                });
+            }
+            resolvedRole = user.role;
+            resolvedUser = { ...payload, id: user.id, role: user.role };
+        } catch (error) {
+            return next(error);
+        }
+    }
+
+    if (resolvedRole !== "admin") {
         return res.status(403).json({
             success: false,
             message: "Admin access is required",
@@ -88,7 +118,7 @@ const requireMovieAdmin = (req, res, next) => {
         });
     }
 
-    req.user = payload;
+    req.user = resolvedUser;
     return next();
 };
 
