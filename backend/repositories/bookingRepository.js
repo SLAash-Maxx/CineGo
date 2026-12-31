@@ -165,6 +165,88 @@ async function findBookingById(bookingId) {
     return Booking.findById(bookingId).lean();
 }
 
+function populateTicketDetails(query) {
+    return query
+        .populate("userId", "name email")
+        .populate({
+            path: "showtimeId",
+            populate: [
+                {
+                    path: "movieId",
+                    select: "title duration language"
+                },
+                {
+                    path: "hallId",
+                    select: "name screenType cinemaId",
+                    populate: {
+                        path: "cinemaId",
+                        select: "name location"
+                    }
+                }
+            ]
+        })
+        .populate("seatIds", "row seatNumber seatType");
+}
+
+async function findBookingTicketById(bookingId) {
+    return populateTicketDetails(
+        Booking.findOne({
+            _id: bookingId,
+            deletedAt: null
+        })
+    ).lean();
+}
+
+async function findBookingByReference(bookingReference) {
+    return populateTicketDetails(
+        Booking.findOne({
+            bookingReference,
+            deletedAt: null
+        })
+    ).lean();
+}
+
+async function checkInBookingRecord({
+    bookingId,
+    adminUserId,
+    checkedInAt
+}) {
+    const booking = await populateTicketDetails(
+        Booking.findOneAndUpdate(
+            {
+                _id: bookingId,
+                bookingStatus: "confirmed",
+                paymentStatus: "paid",
+                deletedAt: null,
+                $or: [
+                    { checkInStatus: "not_checked_in" },
+                    { checkInStatus: { $exists: false } }
+                ]
+            },
+            {
+                $set: {
+                    checkInStatus: "checked_in",
+                    checkedInAt: checkedInAt || new Date(),
+                    checkedInBy: adminUserId
+                }
+            },
+            {
+                returnDocument: "after",
+                runValidators: true
+            }
+        )
+    ).lean();
+
+    if (!booking) {
+        throw new BookingError(
+            "Ticket has already been checked in or is no longer eligible",
+            409
+        );
+    }
+
+    return booking;
+}
+
 async function findBookingsByUser(userId) {
     return Booking.find({
         userId,
@@ -362,9 +444,12 @@ module.exports = {
     findSeats,
     reserveAndCreateBooking,
     findBookingById,
+    findBookingTicketById,
+    findBookingByReference,
     findBookingsByUser,
     findAllBookings,
     cancelBookingAndReleaseSeats,
     updateBookingRecord,
-    softDeleteBookingRecord
+    softDeleteBookingRecord,
+    checkInBookingRecord
 };
