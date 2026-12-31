@@ -2,7 +2,7 @@
 
 - **Module:** Cinema & Hall Management (Member 3)
 - **Branch:** `feature/cinemas`
-- **Verification Date:** 30 December 2026
+- **Verification Date:** 31 December 2026
 - **Purpose:** Verified static code analysis metrics, automated test counts, and design practices for PUSL3120 Group Report (D1).
 
 ---
@@ -38,9 +38,9 @@ Command executed against all 11 Member 3 frontend source and test files (`src/mo
 
 ---
 
-## 2. Automated Test Suite Evidence (88 Member 3 Tests Passing)
+## 2. Automated Test Suite Evidence (89 Member 3 Tests Passing)
 
-### 2.1 Backend Automated Tests (Mocha + Chai + Supertest) — 74 Passing
+### 2.1 Backend Automated Tests (Mocha + Chai + Supertest) — 75 Passing
 | Test File | Type | Passing | Coverage Focus |
 |---|---|---|---|
 | `backend/tests/unit/cinema.model.test.js` | Unit | 8 | Required fields, trimming, lengths, Sri Lankan/international phone validation, timestamps, status enum |
@@ -50,7 +50,8 @@ Command executed against all 11 Member 3 frontend source and test files (`src/mo
 | `backend/tests/unit/cinemas.seed.test.js` | Contract | 4 | Deterministic ObjectIds, schema validation for all seed records, active parent references, unique hall names |
 | `backend/tests/unit/hallCapacity.service.test.js` | Unit / API | 4 | Active-seat `$match`/`$group` aggregation, ID deduplication, derived `capacity` on all 3 Hall `GET` endpoints |
 | `backend/tests/integration/cinemaHall.integration.test.js` | Integration | 9 | End-to-end Cinema ↔ Hall reference integrity, screen types, branch-scoped uniqueness, safe deactivation preservation, `401`/`403` admin JWT authorization |
-| **Backend Subtotal** | | **74** | **0 failing** |
+| `backend/tests/integration/cinemaHall.smoke.test.js` | Smoke | 1 | Full `health -> auth -> cinema -> hall -> derived capacity -> update -> safe deactivation` lifecycle |
+| **Backend Subtotal** | | **75** | **0 failing** |
 
 ### 2.2 Frontend Automated Tests (`node --test`) — 14 Passing
 | Test File | Type | Passing | Coverage Focus |
@@ -70,3 +71,14 @@ Command executed against all 11 Member 3 frontend source and test files (`src/mo
 - **DRY (Don't Repeat Yourself):** Shared `ConfirmDeactivateModal.jsx` reused for both Cinema and Hall safe deactivation; shared `cinemaHelpers.js` validators reused by both `CinemaFormModal.jsx` and `HallFormModal.jsx`.
 - **SOLID — Dependency Inversion:** `createCinemaApiClient(httpClient, storage)` injects HTTP and storage dependencies so `cinemaService.js` works with Axios in production and pure mocks in automated unit tests.
 - **Security & Data Integrity:** Server-side `requireAuth` + `requireRole("admin")` JWT middleware on all write routes, explicit field allowlisting (`pickAllowedFields`), regex escaping for search queries, safe deactivation (`status: "inactive"`) preserving historical showtimes/seats/bookings, and seat-derived hall capacity.
+
+---
+
+## 4. Docker Config, Smoke Test & Accessibility Verification (31 Dec 2026)
+
+- **Docker Compose Validation:** `docker compose config --quiet` exited with code `0` (valid multi-container Compose configuration for `mongodb`, `backend`, and `frontend`).
+- **End-to-End API Smoke Pass:** `backend/tests/integration/cinemaHall.smoke.test.js` verified `/api/health`, unauthenticated write rejection (`401`), Admin Cinema & Hall creation, public active lookup, dynamic active-seat capacity aggregation, hall updates, and safe deactivation preserving historical records.
+- **Responsive & Keyboard Accessibility Audit:**
+  - Added high-contrast `:focus-visible` keyboard focus rings (`2px solid var(--text)`) to `<select>` controls and Customer Showtimes links across all Member 3 stylesheets.
+  - Added `@media (max-width: 640px)` responsive layouts for admin headers, filter/row action buttons, form modals, and customer cinema/hall cards to prevent overflow on narrow mobile screens.
+  - Verified `vite build` (0 errors) and `oxlint` (0 warnings, 0 errors across 11 Member 3 files).

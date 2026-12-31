@@ -41,6 +41,36 @@ export function subscribeToSeatAvailability({
     let requestVersion = 0;
     let requestController = null;
 
+    const retryDelays = [1000, 2000, 4000];
+    let joinRetryTimer = null;
+    let retryIndex = 0;
+
+    function resetJoinRetries() {
+        clearTimeout(joinRetryTimer);
+        joinRetryTimer = null;
+        retryIndex = 0;
+    }
+
+    function retryJoin(version) {
+        if (
+            retryIndex >= retryDelays.length ||
+            joinRetryTimer !== null
+        ) {
+            return;
+        }
+
+        joinRetryTimer = setTimeout(() => {
+            joinRetryTimer = null;
+
+            if (
+                active &&
+                version === connectionVersion
+            ) {
+                joinRoom();
+            }
+        }, retryDelays[retryIndex++]);
+    }
+
     function cancelRefresh() {
         requestVersion++;
 
@@ -136,6 +166,10 @@ export function subscribeToSeatAvailability({
                     ) {
                         joined = false;
 
+                        if (error && socketClient.connected) {
+                            retryJoin(version);
+                        }
+
                         onConnectionChange(
                             "subscription_error"
                         );
@@ -152,6 +186,7 @@ export function subscribeToSeatAvailability({
                         return;
                     }
 
+                    resetJoinRetries();
                     joined = true;
 
                     onConnectionChange("subscribed");
@@ -166,6 +201,7 @@ export function subscribeToSeatAvailability({
             return;
         }
 
+        resetJoinRetries();
         connectionVersion++;
 
         joined = false;
@@ -183,6 +219,7 @@ export function subscribeToSeatAvailability({
             return;
         }
 
+        resetJoinRetries();
         connectionVersion++;
 
         joined = false;
@@ -231,6 +268,7 @@ export function subscribeToSeatAvailability({
 
         active = false;
 
+        resetJoinRetries();
         connectionVersion++;
 
         joined = false;

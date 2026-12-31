@@ -935,3 +935,99 @@ test("handles rapid booking updates without stale availability", async t => {
         [{ version: "confirmed" }]
     );
 });
+test("seat join recovery after timeout", async t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+
+    const socketClient = new MockSocket();
+
+    socketClient.joinError = new Error("timeout");
+
+    const ctx = setup(t, { socketClient });
+
+    socketClient.joinError = null;
+
+    t.mock.timers.tick(1000);
+
+    await flush();
+
+    assert.equal(ctx.states.at(-1), "subscribed");
+    assert.equal(ctx.fetchCalls.length, 2);
+
+    assert.equal(
+        socketClient.countRequests("showtime:join"),
+        2
+    );
+});
+
+test("seat join recovery stops after three retries", t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+
+    const socketClient = new MockSocket();
+
+    socketClient.joinError = new Error("timeout");
+
+    setup(t, { socketClient });
+
+    for (const ms of [1000, 2000, 4000, 60000]) {
+        t.mock.timers.tick(ms);
+    }
+
+    assert.equal(
+        socketClient.countRequests("showtime:join"),
+        4
+    );
+});
+
+test("seat join recovery respects server rejection", t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+
+    const socketClient = new MockSocket();
+
+    socketClient.joinResponse = {
+        success: false
+    };
+
+    setup(t, { socketClient });
+
+    t.mock.timers.tick(60000);
+
+    assert.equal(
+        socketClient.countRequests("showtime:join"),
+        1
+    );
+});
+
+test("seat join recovery cancels old timers on reconnect and cleanup", t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+
+    const socketClient = new MockSocket();
+
+    socketClient.joinError = new Error("timeout");
+
+    const ctx = setup(t, { socketClient });
+
+    socketClient.simulateDisconnect();
+
+    assert.equal(
+        socketClient.countRequests("showtime:join"),
+        1
+    );
+
+    socketClient.simulateConnect();
+
+    t.mock.timers.tick(1000);
+
+    assert.equal(
+        socketClient.countRequests("showtime:join"),
+        3
+    );
+
+    ctx.subscription.unsubscribe();
+
+    t.mock.timers.tick(60000);
+
+    assert.equal(
+        socketClient.countRequests("showtime:join"),
+        3
+    );
+});
