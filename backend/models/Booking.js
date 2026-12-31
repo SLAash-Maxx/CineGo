@@ -65,6 +65,24 @@ const bookingSchema = new mongoose.Schema(
             required: true
         },
 
+        checkInStatus: {
+            type: String,
+            enum: ["not_checked_in", "checked_in"],
+            default: "not_checked_in",
+            required: true
+        },
+
+        checkedInAt: {
+            type: Date,
+            default: null
+        },
+
+        checkedInBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null
+        },
+
         expiresAt: {
             type: Date,
             default: null

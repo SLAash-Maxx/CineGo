@@ -416,3 +416,22 @@
     color: #86efac;
     border-radius: 8px;
 }
+
+.abm-checkin-indicator {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.abm-checkin-indicator.checked-in {
+    color: #22c55e;
+    background: rgba(34, 197, 94, 0.12);
+}
+
+.abm-checkin-indicator.not-checked-in {
+    color: #9ca3af;
+    background: rgba(156, 163, 175, 0.12);
+}

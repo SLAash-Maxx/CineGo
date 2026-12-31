@@ -96,6 +96,8 @@ Owner: Member 6
 | GET | /bookings/:id | Owner or Admin |
 | PATCH | /bookings/:id/cancel | Owner or Admin |
 | GET | /bookings/:id/ticket | Owner or Admin |
+| POST | /bookings/ticket/verify | Admin |
+| PATCH | /bookings/ticket/check-in | Admin |
 | GET | /bookings | Admin |
 | PUT | /bookings/:id | Admin |
 | DELETE | /bookings/:id | Admin |
@@ -176,6 +178,7 @@ Server to Client:
 - seats:updated
 - booking:created
 - booking:cancelled
+- booking:checkedIn
 - showtime:updated
 
 Seat availability updates must be
@@ -231,3 +234,65 @@ Errors: 400 invalid input, 401 not logged in, 403 wrong role, 409 duplicate emai
 See [showtime-management.md](./showtime-management.md) for request fields, query filters, UTC/Sri Lanka time handling, overlap rules, cancellation semantics and integration dependencies.
 
 Showtime writes use the admin JWT contract. `DELETE /showtimes/:id` is a soft cancellation and preserves historical references. It does not physically remove the record.
+
+## 16. QR Code Digital Tickets & Check-In Verification
+
+### Digital Ticket Retrieval
+
+`GET /api/bookings/:id/ticket` (Owner or Admin)
+
+Returns `{ success: true, message, data }` where `data` includes:
+- `bookingId`, `bookingReference`, `bookingStatus`, `paymentStatus`
+- `qrToken`: HMAC-SHA256 signed token (`CINEGO.<bookingReference>.<24-char-hex-hmac>`)
+- `checkInStatus`: `"not_checked_in"` | `"checked_in"`
+- `checkedInAt`: ISO timestamp or `null`
+- `checkedInBy`: Admin user ObjectId string or `null`
+- `customerName`, `customerEmail`, `movieTitle`, `cinemaName`, `hallName`, `startTime`, `seats`, `totalAmount`, `currency`
+
+### Ticket Verification (Admin)
+
+`POST /api/bookings/ticket/verify` (Admin)
+
+Request body: `{ "qrToken": "CINEGO.CG-...<sig>" }` or `{ "bookingReference": "CG-..." }`
+
+Response 200:
+```json
+{
+    "success": true,
+    "message": "Ticket is valid and ready for check-in",
+    "data": {
+        "valid": true,
+        "canCheckIn": true,
+        "reason": "Ticket is valid and ready for check-in",
+        "ticket": {
+            "bookingId": "...",
+            "bookingReference": "CG-...",
+            "bookingStatus": "confirmed",
+            "paymentStatus": "paid",
+            "checkInStatus": "not_checked_in",
+            "checkedInAt": null,
+            "customerName": "...",
+            "customerEmail": "...",
+            "movieTitle": "...",
+            "cinemaName": "...",
+            "hallName": "...",
+            "startTime": "...",
+            "seats": ["A1", "A2"],
+            "totalAmount": 3000
+        }
+    }
+}
+```
+Errors: `400` invalid/tampered QR token or missing input, `401` unauthenticated, `403` non-admin, `404` ticket not found.
+
+### Ticket Check-In (Admin)
+
+`PATCH /api/bookings/ticket/check-in` (Admin)
+
+Request body: `{ "qrToken": "CINEGO.CG-...<sig>" }` or `{ "bookingReference": "CG-..." }`
+
+Atomically marks a confirmed and paid booking as `checkInStatus: "checked_in"` (setting `checkedInAt` and `checkedInBy`) only when currently `"not_checked_in"`, preventing duplicate entry. Emits Socket.IO event `booking:checkedIn` when `io` is available.
+
+Response 200: `{ "success": true, "message": "Ticket checked in successfully", "data": { "ticket": { ... } } }`
+
+Errors: `400` invalid/tampered token or cancelled/unpaid booking, `401` unauthenticated, `403` non-admin, `404` ticket not found, `409` already checked in.

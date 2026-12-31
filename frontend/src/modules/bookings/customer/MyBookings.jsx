@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import DigitalTicket from "../components/DigitalTicket";
+import api from "../../../services/api";
 
 import {
     getMyBookings,
@@ -99,6 +100,43 @@ function MyBookings() {
         setCancelError("");
         setSuccess("");
         setSelectedBooking(booking);
+    }
+
+    async function handleOpenTicket(booking) {
+        const baseTicket = {
+            ...booking,
+            qrToken: booking.qrToken || null,
+            checkInStatus: booking.checkInStatus || "not_checked_in",
+            checkedInAt: booking.checkedInAt || null
+        };
+
+        setSelectedTicket(baseTicket);
+
+        if (booking.simulated || !booking._id) {
+            return;
+        }
+
+        try {
+            const response = await api.get(
+                `/api/bookings/${encodeURIComponent(booking._id)}/ticket`
+            );
+            const payload = response.data?.data || response.data;
+            if (payload && typeof payload === "object") {
+                setSelectedTicket((current) => {
+                    if (!current || current._id !== booking._id) {
+                        return current;
+                    }
+                    return {
+                        ...current,
+                        qrToken: payload.qrToken ?? current.qrToken,
+                        checkInStatus: payload.checkInStatus ?? current.checkInStatus,
+                        checkedInAt: payload.checkedInAt ?? current.checkedInAt
+                    };
+                });
+            }
+        } catch {
+            // Fall back cleanly to the local booking ticket payload
+        }
     }
 
     async function handleCancellation() {
@@ -377,7 +415,7 @@ function MyBookings() {
                                                     type="button"
                                                     className="mb-primary-button"
                                                     onClick={() =>
-                                                        setSelectedTicket(
+                                                        handleOpenTicket(
                                                             booking
                                                         )
                                                     }

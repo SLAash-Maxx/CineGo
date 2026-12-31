@@ -2,6 +2,10 @@ const mongoose = require("mongoose");
 const {
     validateBooking
 } = require("../utils/bookingValidation");
+const {
+    generateQrTicketToken,
+    verifyQrTicketToken
+} = require("../utils/qrTicketToken");
 
 class BookingError extends Error {
     constructor(message, statusCode = 400, errors = []) {
@@ -18,12 +22,113 @@ const createBookingService = ({
     findSeats,
     reserveAndCreateBooking,
     findBookingById,
+    findBookingTicketById,
+    findBookingByReference,
     findBookingsByUser,
     cancelBookingAndReleaseSeats,
     updateBookingRecord,
     findAllBookings,
-    softDeleteBookingRecord
+    softDeleteBookingRecord,
+    checkInBookingRecord
 }) => {
+
+    const extractEntityId = (value) => {
+        if (!value) {
+            return null;
+        }
+        return String(value._id || value);
+    };
+
+    const formatTicketSeats = (seatIds) => {
+        if (!Array.isArray(seatIds)) {
+            return [];
+        }
+
+        return seatIds.map((seat) => {
+            if (
+                seat &&
+                typeof seat === "object" &&
+                seat.row != null &&
+                seat.seatNumber != null
+            ) {
+                return `${seat.row}${seat.seatNumber}`;
+            }
+
+            return String(seat?._id || seat);
+        });
+    };
+
+    const formatTicketPayload = (booking) => {
+        const bookingReference = booking.bookingReference || null;
+
+        return {
+            bookingId: String(booking._id),
+            bookingReference,
+            bookingStatus: booking.bookingStatus,
+            paymentStatus: booking.paymentStatus,
+            checkInStatus: booking.checkInStatus || "not_checked_in",
+            checkedInAt: booking.checkedInAt || null,
+            checkedInBy: extractEntityId(booking.checkedInBy),
+            qrToken: bookingReference
+                ? generateQrTicketToken(bookingReference)
+                : null,
+            customerName: booking.userId?.name || null,
+            customerEmail: booking.userId?.email || null,
+            movieTitle: booking.showtimeId?.movieId?.title || null,
+            cinemaName: booking.showtimeId?.hallId?.cinemaId?.name || null,
+            hallName: booking.showtimeId?.hallId?.name || null,
+            startTime: booking.showtimeId?.startTime || null,
+            seats: formatTicketSeats(booking.seatIds),
+            totalAmount: booking.totalAmount,
+            currency: "LKR"
+        };
+    };
+
+    const resolveBookingReference = ({
+        qrToken,
+        bookingReference
+    } = {}) => {
+        const hasQrToken =
+            qrToken !== undefined &&
+            qrToken !== null &&
+            !(typeof qrToken === "string" && !qrToken.trim());
+
+        if (hasQrToken) {
+            const verification = verifyQrTicketToken(qrToken);
+
+            if (!verification.valid) {
+                throw new BookingError(
+                    verification.error || "Invalid or tampered QR ticket token",
+                    400
+                );
+            }
+
+            if (
+                typeof bookingReference === "string" &&
+                bookingReference.trim() &&
+                bookingReference.trim() !== verification.bookingReference
+            ) {
+                throw new BookingError(
+                    "QR token does not match booking reference",
+                    400
+                );
+            }
+
+            return verification.bookingReference;
+        }
+
+        if (
+            typeof bookingReference === "string" &&
+            bookingReference.trim()
+        ) {
+            return bookingReference.trim();
+        }
+
+        throw new BookingError(
+            "QR token or booking reference is required",
+            400
+        );
+    };
 
     const createBooking = async (userId, data) => {
         if (!mongoose.isObjectIdOrHexString(userId)) {
@@ -391,14 +496,179 @@ const updateBooking = async (user, bookingId, data) => {
     });
 };
 
+    const getBookingTicket = async (user, bookingId) => {
+        const userId = user?._id || user?.id;
+
+        if (!mongoose.isObjectIdOrHexString(userId)) {
+            throw new BookingError(
+                "Authentication required",
+                401
+            );
+        }
+
+        if (!mongoose.isObjectIdOrHexString(bookingId)) {
+            throw new BookingError(
+                "Invalid booking ID",
+                400
+            );
+        }
+
+        const booking = findBookingTicketById
+            ? await findBookingTicketById(bookingId)
+            : await findBookingById(bookingId);
+
+        if (!booking) {
+            throw new BookingError(
+                "Booking not found",
+                404
+            );
+        }
+
+        const ownerId = extractEntityId(booking.userId);
+        const isOwner =
+            String(ownerId).toLowerCase() ===
+            String(userId).toLowerCase();
+        const isAdmin = user.role === "admin";
+
+        if (!isOwner && !isAdmin) {
+            throw new BookingError(
+                "Access denied",
+                403
+            );
+        }
+
+        return formatTicketPayload(booking);
+    };
+
+    const verifyTicketForCheckIn = async ({
+        qrToken,
+        bookingReference
+    } = {}) => {
+        const resolvedReference = resolveBookingReference({
+            qrToken,
+            bookingReference
+        });
+
+        const booking = await findBookingByReference(resolvedReference);
+
+        if (!booking) {
+            throw new BookingError(
+                "Ticket not found",
+                404
+            );
+        }
+
+        const ticket = formatTicketPayload(booking);
+
+        let valid = true;
+        let canCheckIn = true;
+        let reason = "Ticket is valid and ready for check-in";
+
+        if (booking.bookingStatus === "cancelled") {
+            valid = false;
+            canCheckIn = false;
+            reason = "Booking has been cancelled";
+        } else if (booking.bookingStatus !== "confirmed") {
+            valid = false;
+            canCheckIn = false;
+            reason = "Booking is not confirmed";
+        } else if (booking.paymentStatus !== "paid") {
+            valid = false;
+            canCheckIn = false;
+            reason = "Booking payment is not completed";
+        } else if (ticket.checkInStatus === "checked_in") {
+            valid = true;
+            canCheckIn = false;
+            reason = "Ticket has already been checked in";
+        }
+
+        return {
+            valid,
+            canCheckIn,
+            reason,
+            ticket
+        };
+    };
+
+    const checkInBookingTicket = async ({
+        qrToken,
+        bookingReference,
+        adminUserId
+    } = {}) => {
+        if (!mongoose.isObjectIdOrHexString(adminUserId)) {
+            throw new BookingError(
+                "Authentication required",
+                401
+            );
+        }
+
+        const resolvedReference = resolveBookingReference({
+            qrToken,
+            bookingReference
+        });
+
+        const booking = await findBookingByReference(resolvedReference);
+
+        if (!booking) {
+            throw new BookingError(
+                "Ticket not found",
+                404
+            );
+        }
+
+        if (booking.bookingStatus === "cancelled") {
+            throw new BookingError(
+                "Cancelled bookings cannot be checked in",
+                400
+            );
+        }
+
+        if (
+            booking.bookingStatus !== "confirmed" ||
+            booking.paymentStatus !== "paid"
+        ) {
+            throw new BookingError(
+                "Only confirmed and paid bookings can be checked in",
+                400
+            );
+        }
+
+        if ((booking.checkInStatus || "not_checked_in") === "checked_in") {
+            throw new BookingError(
+                "Ticket has already been checked in",
+                409
+            );
+        }
+
+        const updatedBooking = await checkInBookingRecord({
+            bookingId: String(booking._id),
+            adminUserId: String(adminUserId),
+            checkedInAt: new Date()
+        });
+
+        if (!updatedBooking) {
+            throw new BookingError(
+                "Ticket has already been checked in",
+                409
+            );
+        }
+
+        return {
+            ticket: formatTicketPayload(updatedBooking)
+        };
+    };
+
     return {
     createBooking,
     getBookingById,
+    getBookingTicket,
     getMyBookings,
     cancelBooking,
     updateBooking,
     getAllBookings,
-    deleteBooking
+    deleteBooking,
+    verifyTicketForCheckIn,
+    checkInBookingTicket
 };
 
 };
