@@ -17,7 +17,7 @@ const PAGE_SIZE = 10;
 const ROLES = ["customer", "admin"];
 const STATUSES = ["active", "inactive"];
 
-// Search text is matched literally, so it cannot be used to build a slow regular expression
+
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const listUsers = async (req, res) => {
@@ -41,4 +41,51 @@ const listUsers = async (req, res) => {
     return ok(res, { users, total, page, pages });
 };
 
-module.exports = { getMe, updateMe, listUsers };
+const findUser = async (id) => (mongoose.isObjectIdOrHexString(id) ? User.findById(id) : null);
+
+const getUser = async (req, res) => {
+    const user = await findUser(req.params.id);
+    return user ? ok(res, { user }) : fail(res, 404, "User not found");
+};
+
+const createUser = async (req, res) => {
+    const { name, email, password } = req.body ?? {};
+    if (!isText(name) || !isText(email) || !isPassword(password)) {
+        return fail(res, 400, "Name, email and a password of 8 to 72 characters are required");
+    }
+    const passwordHash = await bcrypt.hash(password, 10);
+    const user = await User.create({
+        ...pick(req.body, ["name", "email", "phone", "role", "status"]),
+        passwordHash
+    });
+    return ok(res, { user }, "User created", 201);
+};
+
+const updateUser = async (req, res) => {
+    const user = await findUser(req.params.id);
+    if (!user) return fail(res, 404, "User not found");
+
+    const changes = pick(req.body, ["name", "email", "phone", "role", "status"]);
+    const losesAdmin = (changes.role !== undefined && changes.role !== "admin") ||
+        (changes.status !== undefined && changes.status !== "active");
+    // An admin cannot lock themselves out, so one active admin always remains
+    if (user.id === req.user.id && losesAdmin) {
+        return fail(res, 409, "You cannot remove your own admin access");
+    }
+
+    user.set(changes);
+    await user.save();
+    return ok(res, { user }, "User updated");
+};
+
+const deactivateUser = async (req, res) => {
+    const user = await findUser(req.params.id);
+    if (!user) return fail(res, 404, "User not found");
+    if (user.id === req.user.id) return fail(res, 409, "You cannot deactivate your own account");
+
+    user.status = "inactive";
+    await user.save();
+    return ok(res, { user }, "User deactivated");
+};
+
+module.exports = { getMe, updateMe, listUsers, getUser, createUser, updateUser, deactivateUser };
