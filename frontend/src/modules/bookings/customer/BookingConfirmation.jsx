@@ -32,17 +32,21 @@ function BookingConfirmation() {
                     confirmation.ticketPrice,
                     confirmation.selectedSeats.length
                 );
-        } else if (confirmation && confirmation.simulated !== true) {
+        } else if (confirmation && confirmation.simulated === false) {
+            validateCheckoutData(confirmation);
+
             validConfirmation =
                 confirmation.bookingStatus === "confirmed" &&
+                confirmation.paymentStatus === "paid" &&
+                confirmation.currency === "LKR" &&
+                typeof confirmation.bookingId === "string" &&
+                /^[a-f0-9]{24}$/i.test(confirmation.bookingId) &&
                 typeof confirmation.bookingReference === "string" &&
                 confirmation.bookingReference.trim().length > 0 &&
-                Boolean(confirmation.movie?.title) &&
-                Boolean(confirmation.cinema?.name) &&
-                Boolean(confirmation.hall?.name) &&
-                Array.isArray(confirmation.selectedSeats) &&
-                confirmation.selectedSeats.length > 0 &&
-                Number.isFinite(Date.parse(confirmation.startTime));
+                typeof confirmation.qrToken === "string" &&
+                confirmation.qrToken.trim().length > 0 &&
+                Number.isFinite(confirmation.totalAmount) &&
+                confirmation.totalAmount >= 0;
         }
     } catch {
         validConfirmation = false;
@@ -89,13 +93,18 @@ function BookingConfirmation() {
                     <CheckCircle size={48} />
                 </div>
 
-                <span>DEMO BOOKING COMPLETED</span>
+                <span>
+                    {confirmation.simulated
+                        ? "DEMO BOOKING COMPLETED"
+                        : "BOOKING CONFIRMED"}
+                </span>
 
                 <h1>Booking Successful!</h1>
 
                 <p>
-                    Your simulated payment was successful.
-                    Your demo digital ticket is ready.
+                    {confirmation.simulated
+                        ? "Your simulated payment was successful. Your demo digital ticket is ready."
+                        : "Your booking is confirmed and your digital ticket is ready. No real payment was charged."}
                 </p>
             </header>
 

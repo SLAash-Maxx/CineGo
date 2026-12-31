@@ -29,7 +29,9 @@ const createBookingService = ({
     updateBookingRecord,
     findAllBookings,
     softDeleteBookingRecord,
-    checkInBookingRecord
+    checkInBookingRecord,
+    isSimulatedPaymentEnabled = () =>
+        process.env.ENABLE_SIMULATED_PAYMENTS === "true"
 }) => {
 
     const extractEntityId = (value) => {
@@ -423,6 +425,107 @@ const updateBooking = async (user, bookingId, data) => {
     });
 };
 
+    const processBookingPayment = async (user, bookingId) => {
+
+        const userId = user?._id || user?.id;
+
+        if (!mongoose.isObjectIdOrHexString(userId)) {
+            throw new BookingError(
+                "Authentication required",
+                401
+            );
+        }
+
+        if (!isSimulatedPaymentEnabled()) {
+            throw new BookingError(
+                "Simulated payments are disabled",
+                403
+            );
+        }
+
+        const booking = await getBookingById(
+            user,
+            bookingId
+        );
+
+        if (
+            String(booking.userId).toLowerCase() !==
+            String(userId).toLowerCase()
+        ) {
+            throw new BookingError(
+                "Only the booking owner can make a payment",
+                403
+            );
+        }
+
+        if (booking.deletedAt) {
+            throw new BookingError(
+                "Booking not found",
+                404
+            );
+        }
+
+        if (
+            booking.bookingStatus !== "pending" ||
+            booking.paymentStatus !== "pending"
+        ) {
+            throw new BookingError(
+                "Booking is not eligible for payment",
+                409
+            );
+        }
+
+        if (
+            !booking.expiresAt ||
+            !(new Date(booking.expiresAt).getTime() > Date.now())
+        ) {
+            throw new BookingError(
+                "Booking has expired",
+                409
+            );
+        }
+
+        if (
+            !Number.isFinite(booking.totalAmount) ||
+            booking.totalAmount < 0
+        ) {
+            throw new BookingError(
+                "Invalid booking amount",
+                500
+            );
+        }
+
+        const showtime = await findShowtime(
+            String(booking.showtimeId)
+        );
+
+        if (!showtime) {
+            throw new BookingError(
+                "Showtime not found",
+                404
+            );
+        }
+
+        if (
+            showtime.status !== "scheduled" ||
+            !(new Date(showtime.startTime).getTime() > Date.now())
+        ) {
+            throw new BookingError(
+                "Showtime is not available",
+                409
+            );
+        }
+
+        return updateBookingRecord({
+            bookingId: String(booking._id),
+            expectedUserId: String(userId),
+            expectedStatus: "pending",
+            expectedPaymentStatus: "pending",
+            bookingStatus: "confirmed",
+            paymentStatus: "paid"
+        });
+    };
+
     const getAllBookings = async (user) => {
 
     const userId = user?._id || user?.id;
@@ -668,7 +771,8 @@ const updateBooking = async (user, bookingId, data) => {
     getAllBookings,
     deleteBooking,
     verifyTicketForCheckIn,
-    checkInBookingTicket
+    checkInBookingTicket,
+    processBookingPayment
 };
 
 };

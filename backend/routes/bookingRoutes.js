@@ -63,6 +63,8 @@ const createBookingRoutes = ({
 
     router.patch("/:id/cancel", authenticate, controller.cancelBooking);
 
+    router.post("/:id/payment",authenticate,controller.processBookingPayment);
+
     router.put("/:id", authenticate, controller.updateBooking);
 
     router.delete("/:id", authenticate, controller.deleteBooking);
