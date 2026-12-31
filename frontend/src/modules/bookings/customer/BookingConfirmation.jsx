@@ -16,11 +16,10 @@ function BookingConfirmation() {
     let validConfirmation = false;
 
     try {
-        if (demoEnabled && confirmation) {
+        if (demoEnabled && confirmation && confirmation.simulated === true) {
             validateCheckoutData(confirmation);
 
             validConfirmation =
-                confirmation.simulated === true &&
                 confirmation.bookingStatus === "confirmed" &&
                 confirmation.paymentStatus === "paid" &&
                 confirmation.currency === "LKR" &&
@@ -33,10 +32,30 @@ function BookingConfirmation() {
                     confirmation.ticketPrice,
                     confirmation.selectedSeats.length
                 );
+        } else if (confirmation && confirmation.simulated !== true) {
+            validConfirmation =
+                confirmation.bookingStatus === "confirmed" &&
+                typeof confirmation.bookingReference === "string" &&
+                confirmation.bookingReference.trim().length > 0 &&
+                Boolean(confirmation.movie?.title) &&
+                Boolean(confirmation.cinema?.name) &&
+                Boolean(confirmation.hall?.name) &&
+                Array.isArray(confirmation.selectedSeats) &&
+                confirmation.selectedSeats.length > 0 &&
+                Number.isFinite(Date.parse(confirmation.startTime));
         }
     } catch {
         validConfirmation = false;
     }
+
+    const ticketConfirmation = validConfirmation
+        ? {
+            ...confirmation,
+            qrToken: confirmation.qrToken || null,
+            checkInStatus: confirmation.checkInStatus || "not_checked_in",
+            checkedInAt: confirmation.checkedInAt || null
+        }
+        : null;
 
     if (!validConfirmation) {
         return (
@@ -89,7 +108,7 @@ function BookingConfirmation() {
                 </span>
             </div>
 
-            <DigitalTicket confirmation={confirmation} />
+            <DigitalTicket confirmation={ticketConfirmation} />
 
             <div className="bk-confirmation-actions">
                 <Link
