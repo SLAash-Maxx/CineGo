@@ -336,3 +336,335 @@ test("rejects cancelled showtime responses", async () => {
         /no longer available/
     );
 });
+
+const bookingId = "507f1f77bcf86cd799439016";
+
+function createBookingResponse(overrides = {}) {
+    return {
+        success: true,
+        data: {
+            _id: bookingId,
+            bookingReference: "CG-TEST-001",
+            showtimeId,
+            seatIds: [seatId],
+            bookingStatus: "pending",
+            paymentStatus: "pending",
+            totalAmount: 1500,
+            ...overrides
+        }
+    };
+}
+
+function mockBookingResponse(handler, status = 201) {
+    api.defaults.adapter = async (config) => {
+        const data = await handler(config);
+
+        return {
+            data,
+            status,
+            statusText: "Created",
+            headers: {},
+            config
+        };
+    };
+}
+
+test("creates a valid live booking", async () => {
+    mockBookingResponse(() => createBookingResponse());
+
+    const result =
+        await bookingApi.createLiveBooking(selection);
+
+    assert.equal(result._id, bookingId);
+    assert.equal(result.bookingStatus, "pending");
+    assert.equal(result.paymentStatus, "pending");
+    assert.equal(result.totalAmount, 1500);
+});
+
+test("uses correct booking POST endpoint", async () => {
+    let requests = 0;
+
+    mockBookingResponse((config) => {
+        requests++;
+
+        assert.equal(config.method, "post");
+        assert.equal(config.url, "/api/bookings");
+
+        return createBookingResponse();
+    });
+
+    await bookingApi.createLiveBooking(selection);
+
+    assert.equal(requests, 1);
+});
+
+test("sends correct booking request payload", async () => {
+    mockBookingResponse((config) => {
+        assert.deepEqual(
+            JSON.parse(config.data),
+            selection
+        );
+
+        return createBookingResponse();
+    });
+
+    await bookingApi.createLiveBooking(selection);
+});
+
+test("excludes client-supplied pricing", async () => {
+    mockBookingResponse((config) => {
+        const payload = JSON.parse(config.data);
+
+        assert.deepEqual(payload, selection);
+
+        return createBookingResponse();
+    });
+
+    const result = await bookingApi.createLiveBooking({
+        ...selection,
+        ticketPrice: 1,
+        totalAmount: 1
+    });
+
+    assert.equal(result.totalAmount, 1500);
+});
+
+test("excludes client-supplied user and status fields", async () => {
+    mockBookingResponse((config) => {
+        assert.deepEqual(
+            JSON.parse(config.data),
+            selection
+        );
+
+        return createBookingResponse();
+    });
+
+    await bookingApi.createLiveBooking({
+        ...selection,
+        userId: bookingId,
+        role: "admin",
+        bookingStatus: "confirmed",
+        paymentStatus: "paid"
+    });
+});
+
+test("normalizes uppercase booking selection IDs", async () => {
+    mockBookingResponse((config) => {
+        assert.deepEqual(
+            JSON.parse(config.data),
+            selection
+        );
+
+        return createBookingResponse();
+    });
+
+    await bookingApi.createLiveBooking({
+        showtimeId: showtimeId.toUpperCase(),
+        seatIds: [seatId.toUpperCase()]
+    });
+});
+
+const invalidBookingSelections = [
+    {
+        name: "invalid showtime",
+        value: {
+            showtimeId: "invalid",
+            seatIds: [seatId]
+        }
+    },
+    {
+        name: "empty seat selection",
+        value: {
+            showtimeId,
+            seatIds: []
+        }
+    },
+    {
+        name: "duplicate seats",
+        value: {
+            showtimeId,
+            seatIds: [seatId, seatId]
+        }
+    },
+    {
+        name: "invalid seat ID",
+        value: {
+            showtimeId,
+            seatIds: ["invalid"]
+        }
+    }
+];
+
+for (const scenario of invalidBookingSelections) {
+    test(`rejects ${scenario.name} before booking request`, async () => {
+        let requests = 0;
+
+        mockBookingResponse(() => {
+            requests++;
+            return createBookingResponse();
+        });
+
+        await assert.rejects(
+            () => bookingApi.createLiveBooking(scenario.value)
+        );
+
+        assert.equal(requests, 0);
+    });
+}
+
+for (const scenario of [
+    {
+        status: 401,
+        message: "Authentication required"
+    },
+    {
+        status: 403,
+        message: "Access denied"
+    },
+    {
+        status: 409,
+        message: "Seat reservation conflict"
+    },
+    {
+        status: 500,
+        message: "Internal server error"
+    }
+]) {
+    test(`propagates booking API error ${scenario.status}`, async () => {
+        const error = new Error(scenario.message);
+
+        error.response = {
+            status: scenario.status,
+            data: {
+                success: false,
+                message: scenario.message
+            }
+        };
+
+        mockBookingResponse(() => {
+            throw error;
+        });
+
+        await assert.rejects(
+            () => bookingApi.createLiveBooking(selection),
+            (received) => {
+                assert.equal(received, error);
+                assert.equal(
+                    received.response.status,
+                    scenario.status
+                );
+
+                return true;
+            }
+        );
+    });
+}
+
+const invalidBookingResponses = [
+    {
+        name: "unsuccessful response",
+        value: {
+            success: false,
+            data: null
+        }
+    },
+    {
+        name: "missing booking data",
+        value: {
+            success: true
+        }
+    },
+    {
+        name: "invalid booking ID",
+        value: createBookingResponse({
+            _id: "invalid"
+        })
+    },
+    {
+        name: "empty booking reference",
+        value: createBookingResponse({
+            bookingReference: ""
+        })
+    },
+    {
+        name: "incorrect booking status",
+        value: createBookingResponse({
+            bookingStatus: "confirmed"
+        })
+    },
+    {
+        name: "incorrect payment status",
+        value: createBookingResponse({
+            paymentStatus: "paid"
+        })
+    },
+    {
+        name: "negative total amount",
+        value: createBookingResponse({
+            totalAmount: -1500
+        })
+    },
+    {
+        name: "non-numeric total amount",
+        value: createBookingResponse({
+            totalAmount: "1500"
+        })
+    },
+    {
+        name: "infinite total amount",
+        value: createBookingResponse({
+            totalAmount: Infinity
+        })
+    }
+];
+
+for (const scenario of invalidBookingResponses) {
+    test(`rejects booking response with ${scenario.name}`, async () => {
+        mockBookingResponse(() => scenario.value);
+
+        await assert.rejects(
+            () => bookingApi.createLiveBooking(selection),
+            /Invalid booking creation response/
+        );
+    });
+}
+
+test("rejects unexpected booking response status", async () => {
+    mockBookingResponse(
+        () => createBookingResponse(),
+        200
+    );
+
+    await assert.rejects(
+        () => bookingApi.createLiveBooking(selection),
+        /Invalid booking creation response/
+    );
+});
+
+test("forwards booking request cancellation signal", async () => {
+    const controller = new AbortController();
+
+    mockBookingResponse((config) => {
+        assert.equal(
+            config.signal,
+            controller.signal
+        );
+
+        return createBookingResponse();
+    });
+
+    await bookingApi.createLiveBooking(selection, {
+        signal: controller.signal
+    });
+});
+
+test("propagates booking network failures", async () => {
+    mockBookingResponse(() => {
+        throw new Error("Network Error");
+    });
+
+    await assert.rejects(
+        () => bookingApi.createLiveBooking(selection),
+        /Network Error/
+    );
+});
