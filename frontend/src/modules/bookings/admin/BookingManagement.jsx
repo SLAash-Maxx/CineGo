@@ -355,6 +355,19 @@ export default function BookingManagement() {
                                                 <span className={`abm-status ${booking.bookingStatus}`}>
                                                     {booking.bookingStatus}
                                                 </span>
+                                                {booking.checkInStatus && (
+                                                    <span
+                                                        className={`abm-checkin-indicator ${
+                                                            booking.checkInStatus === "checked_in"
+                                                                ? "checked-in"
+                                                                : "not-checked-in"
+                                                        }`}
+                                                    >
+                                                        {booking.checkInStatus === "checked_in"
+                                                            ? "Checked In"
+                                                            : "Not Checked In"}
+                                                    </span>
+                                                )}
                                             </td>
                                             <td>
                                                 <span className={`abm-status ${booking.paymentStatus}`}>
@@ -434,6 +447,14 @@ export default function BookingManagement() {
                             <p><span>Amount</span>{formatCurrency(selectedBooking.totalAmount)}</p>
                             <p><span>Booking Status</span>{selectedBooking.bookingStatus}</p>
                             <p><span>Payment Status</span>{selectedBooking.paymentStatus}</p>
+                            {selectedBooking.checkInStatus && (
+                                <p>
+                                    <span>Check-In Status</span>
+                                    {selectedBooking.checkInStatus === "checked_in"
+                                        ? "Checked In"
+                                        : "Not Checked In"}
+                                </p>
+                            )}
                             <p><span>Transaction</span>{selectedBooking.transactionId || "Not available"}</p>
                             <p><span>Created At</span>{formatDate(selectedBooking.createdAt)}</p>
                         </div>
