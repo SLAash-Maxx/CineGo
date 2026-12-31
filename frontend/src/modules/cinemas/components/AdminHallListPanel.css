@@ -126,3 +126,14 @@
         grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     }
 }
+
+@media (max-width: 640px) {
+    .cg-halls-panel-actions {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .cg-halls-panel-actions .cg-button {
+        flex: 1 1 140px;
+    }
+}

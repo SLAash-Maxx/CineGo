@@ -101,6 +101,11 @@
     border-color: var(--primary);
 }
 
+.cg-customer-select:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+}
+
 .cg-customer-cinemas-error {
     display: flex;
     justify-content: space-between;
@@ -180,6 +185,11 @@
     color: var(--primary);
 }
 
+.cg-customer-showtimes-link:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+}
+
 .cg-customer-hall-showtimes-link {
     padding: 4px 10px;
     border-radius: 6px;
@@ -193,6 +203,11 @@
 .cg-customer-hall-showtimes-link:hover {
     border-color: var(--primary);
     color: var(--primary);
+}
+
+.cg-customer-hall-showtimes-link:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
 }
 
 .cg-customer-cinema-title-row {
@@ -330,5 +345,33 @@
 @media (max-width: 800px) {
     .cg-customer-cinemas-filters {
         grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .cg-customer-cinemas-hero {
+        padding: 18px;
+    }
+
+    .cg-customer-cinemas-hero h1 {
+        font-size: 1.45rem;
+    }
+
+    .cg-customer-card-actions {
+        width: 100%;
+    }
+
+    .cg-customer-card-actions > * {
+        flex: 1 1 130px;
+        justify-content: center;
+    }
+
+    .cg-customer-hall-list {
+        grid-template-columns: 1fr;
+    }
+
+    .cg-customer-hall-item {
+        flex-direction: column;
+        align-items: flex-start;
     }
 }
