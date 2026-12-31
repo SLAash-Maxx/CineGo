@@ -1,7 +1,8 @@
+const bcrypt = require("bcrypt");
+const mongoose = require("mongoose");
 const User = require("../models/User");
-const { ok } = require("../utils/http");
-const { pick } = require("../utils/validate");
-
+const { ok, fail } = require("../utils/http");
+const { isText, isPassword, pick } = require("../utils/validate");
 const getMe = async (req, res) => ok(res, { user: await User.findById(req.user.id) });
 
 const updateMe = async (req, res) => {
