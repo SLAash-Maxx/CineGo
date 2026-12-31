@@ -207,6 +207,52 @@ const createBookingController = (bookingService) => {
     }
 };
 
+    const processBookingPayment = async (req, res) => {
+        try {
+            const booking =
+                await bookingService.processBookingPayment(
+                    req.user,
+                    req.params.id
+                );
+
+            emitBookingUpdate(
+                req.app?.get("io"),
+                booking.showtimeId,
+                "confirmed"
+            );
+
+            return res.status(200).json({
+                success: true,
+                message: "Simulated payment completed successfully",
+                data: booking
+            });
+
+        } catch (error) {
+
+            if (
+                error instanceof BookingError &&
+                error.statusCode < 500
+            ) {
+                return res.status(error.statusCode).json({
+                    success: false,
+                    message: error.message,
+                    errors: error.errors
+                });
+            }
+
+            console.error(
+                "Booking payment failed:",
+                error
+            );
+
+            return res.status(500).json({
+                success: false,
+                message: "Internal server error",
+                errors: []
+            });
+        }
+    };
+
     const getAllBookings = async (req, res) => {
 
     try {
@@ -444,7 +490,8 @@ const createBookingController = (bookingService) => {
     getAllBookings,
     deleteBooking,
     verifyTicketForCheckIn,
-    checkInBookingTicket
+    checkInBookingTicket,
+    processBookingPayment
 };
 
 };

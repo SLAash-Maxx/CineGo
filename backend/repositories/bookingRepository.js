@@ -330,6 +330,9 @@ async function updateBookingRecord(data) {
 
             const booking = await Booking.findOne({
                 _id: data.bookingId,
+                ...(data.expectedUserId !== undefined
+                    ? { userId: data.expectedUserId }
+                    : {}),
                 bookingStatus: data.expectedStatus,
                 paymentStatus: data.expectedPaymentStatus,
                 deletedAt: null
