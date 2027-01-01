@@ -296,3 +296,19 @@ Atomically marks a confirmed and paid booking as `checkInStatus: "checked_in"` (
 Response 200: `{ "success": true, "message": "Ticket checked in successfully", "data": { "ticket": { ... } } }`
 
 Errors: `400` invalid/tampered token or cancelled/unpaid booking, `401` unauthenticated, `403` non-admin, `404` ticket not found, `409` already checked in.
+
+## 17. Movie Management Details & Seeding (Member 2)
+
+### Catalog Query Parameters & Validation
+
+- `GET /api/movies` supports catalog filtering and sorting via query parameters (`search`, `genre`, `language`, `status`, `sort`).
+- Allowed `status` values: `"now_showing"` and `"coming_soon"`.
+- `posterUrl` and `trailerUrl` require valid `http://` or `https://` URLs (validated in `backend/controllers/movieController.js`).
+- Admin write operations (`POST /api/movies`, `PUT /api/movies/:id`, `DELETE /api/movies/:id`) require an authenticated Admin JWT (`Authorization: Bearer <token>`).
+
+### Sample Data & Idempotent Seeding
+
+- Dataset: `backend/seeds/movieSamples.json` (7 movies with verified TMDB `w500` poster URLs covering both `now_showing` and `coming_soon` statuses, using deterministic ObjectIds `675f10000000000000000101`–`675f10000000000000000107`).
+- Run command (from repo root): `node backend/seeds/moviesSeed.js`
+- Behavior: Executes idempotent, schema-validated MongoDB upserts (`upsert: true`, `runValidators: true`) so repeated runs update records in place without duplicates.
+- Unit tests: `backend/tests/unit/movies.seed.test.js` validates ObjectId uniqueness, Mongoose schema compliance, HTTPS URLs, status coverage, and upsert calls.
