@@ -232,3 +232,6 @@ Errors: 400 invalid input, 401 not logged in, 403 wrong role, 409 duplicate emai
 See [showtime-management.md](./showtime-management.md) for request fields, query filters, UTC/Sri Lanka time handling, overlap rules, cancellation semantics and integration dependencies.
 
 Showtime writes use the admin JWT contract. `DELETE /showtimes/:id` is a soft cancellation and preserves historical references. It does not physically remove the record.
+
+| POST | /api/users | admin | Create a user |
+| GET, PUT, DELETE | /api/users/:id | admin | Read, edit or deactivate |
