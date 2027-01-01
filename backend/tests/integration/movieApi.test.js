@@ -1,41 +1,24 @@
-const crypto = require("crypto");
 const request = require("supertest");
+const jwt = require("jsonwebtoken");
 const app = require("../../app");
 const Movie = require("../../models/Movie");
+const User = require("../../models/User");
 
-const base64UrlEncode = (value) =>
-    Buffer.from(JSON.stringify(value))
-        .toString("base64")
-        .replace(/=/g, "")
-        .replace(/\+/g, "-")
-        .replace(/\//g, "_");
+const ADMIN_ID = "675f00000000000000000001";
+const CUSTOMER_ID = "675f00000000000000000002";
 
-const createTestToken = (payload, expiresInSeconds = 3600) => {
-    const secret = process.env.JWT_SECRET || "cinego-dev-secret";
-    const header = base64UrlEncode({ alg: "HS256", typ: "JWT" });
-    const body = base64UrlEncode({
-        ...payload,
-        exp: Math.floor(Date.now() / 1000) + expiresInSeconds
-    });
-    const signature = crypto
-        .createHmac("sha256", secret)
-        .update(`${header}.${body}`)
-        .digest("base64")
-        .replace(/=/g, "")
-        .replace(/\+/g, "-")
-        .replace(/\//g, "_");
-    return `${header}.${body}.${signature}`;
+const accounts = {
+    [ADMIN_ID]: { id: ADMIN_ID, role: "admin", status: "active" },
+    [CUSTOMER_ID]: { id: CUSTOMER_ID, role: "customer", status: "active" }
 };
 
 describe("Movie API Tests", () => {
     let expect;
+    let adminToken;
+    let customerToken;
+    let expiredAdminToken;
     const originals = {};
-    const adminToken = createTestToken({ id: "675f00000000000000000001", role: "admin" });
-    const customerToken = createTestToken({ id: "675f00000000000000000002", role: "customer" });
-    const expiredAdminToken = createTestToken(
-        { id: "675f00000000000000000001", role: "admin" },
-        -60
-    );
+    const originalSecret = process.env.JWT_SECRET;
 
     before(async () => {
         ({ expect } = await import("chai"));
@@ -43,6 +26,21 @@ describe("Movie API Tests", () => {
         originals.findById = Movie.findById;
         originals.create = Movie.create;
         originals.findByIdAndUpdate = Movie.findByIdAndUpdate;
+        originals.findUser = User.findById;
+
+        process.env.JWT_SECRET = "test-only-secret";
+        User.findById = async (id) => accounts[id] || null;
+
+        const sign = (sub, options) => jwt.sign({ sub }, process.env.JWT_SECRET, options);
+        adminToken = sign(ADMIN_ID);
+        customerToken = sign(CUSTOMER_ID);
+        expiredAdminToken = sign(ADMIN_ID, { expiresIn: -60 });
+    });
+
+    after(() => {
+        User.findById = originals.findUser;
+        if (originalSecret === undefined) delete process.env.JWT_SECRET;
+        else process.env.JWT_SECRET = originalSecret;
     });
 
     afterEach(() => {
