@@ -1,6 +1,11 @@
 
 require("dotenv").config();
 
+if ((process.env.JWT_SECRET || "").length < 32) {
+    console.error("Startup failed: set JWT_SECRET to at least 32 characters");
+    process.exit(1);
+}
+
 const http = require("http");
 const { Server } = require("socket.io");
 

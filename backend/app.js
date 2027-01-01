@@ -23,6 +23,9 @@ const bookingService = createBookingService(
     bookingRepository
 );
 const app = express();
+app.disable("x-powered-by");
+// Behind Nginx, read the real client address so users don't share one login limit
+if (process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
 
 const CLIENT_URL =
     process.env.CLIENT_URL || "http://localhost:5173";
