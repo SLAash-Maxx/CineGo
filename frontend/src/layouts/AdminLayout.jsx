@@ -1,6 +1,7 @@
 
 import { useState, useEffect } from "react";
 import { NavLink, Outlet } from "react-router-dom";
+import { useAuth } from "../hooks/useAuth";
 
 import {
     LayoutDashboard,
@@ -29,6 +30,8 @@ const menuItems = [
 ];
 
 function AdminLayout() {
+
+    const { user, logout } = useAuth();
 
     const [menuOpen, setMenuOpen] = useState(false);
 
@@ -115,8 +118,8 @@ function AdminLayout() {
                     </div>
 
                     <div className="admin-profile">
-                        <span>Administrator</span>
-                        <div className="admin-avatar">A</div>
+                        <span>{user?.name}</span>
+                        <button type="button" className="cg-button cg-button-outline" onClick={logout}>Logout</button>
                     </div>
 
                 </header>

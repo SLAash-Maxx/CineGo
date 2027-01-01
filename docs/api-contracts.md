@@ -219,6 +219,9 @@ be sent to authorized users or admins.
 | POST | /api/auth/login | public | Returns `{ token, user }` |
 | GET | /api/users/me | logged in | Own profile |
 | PUT | /api/users/me | logged in | Update `name`, `phone` only |
+| GET | /api/users | admin | List users, 10 per page. Optional `q` (name or email), `role`, `status`, `page`. Returns `{ users, total, page, pages }` |
+| POST | /api/users | admin | Create a user |
+| GET, PUT, DELETE | /api/users/:id | admin | Read, edit or deactivate |
 
 Send `Authorization: Bearer <token>` on protected routes.
 
@@ -229,6 +232,7 @@ router.post("/", requireAuth, requireRole("admin"), handler);
 ```
 `req.user` is `{ id, role }`. Responses use the shared `{ success, message, data }` shape.
 Errors: 400 invalid input, 401 not logged in, 403 wrong role, 409 duplicate email.
+
 ## 15. Showtime Management Details (Member 4)
 
 See [showtime-management.md](./showtime-management.md) for request fields, query filters, UTC/Sri Lanka time handling, overlap rules, cancellation semantics and integration dependencies.

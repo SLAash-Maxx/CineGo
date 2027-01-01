@@ -7,6 +7,7 @@ import Placeholder from "./components/Placeholder";
 import RegisterPage from "./modules/users/customer/RegisterPage";
 import LoginPage from "./modules/users/customer/LoginPage";
 import ProfilePage from "./modules/users/customer/ProfilePage";
+import AdminUsersPage from "./modules/users/admin/AdminUsersPage";
 import AuthProvider from "./context/AuthProvider";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminMoviesPage from "./modules/movies/admin/AdminMoviesPage";
@@ -95,12 +96,7 @@ function App() {
                         />
                     } />
 
-                    <Route path="users" element={
-                        <Placeholder
-                            title="User Management"
-                            description="Member 1 Module"
-                        />
-                    } />
+                    <Route path="users" element={<AdminUsersPage />} />
 
                     <Route path="movies" element={<AdminMoviesPage />} />
 
