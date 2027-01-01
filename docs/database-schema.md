@@ -112,6 +112,11 @@ Fields:
 - totalAmount: Number (LKR)
 - paymentStatus: pending | paid | failed | refunded
 - bookingStatus: pending | confirmed | cancelled
+- checkInStatus: not_checked_in | checked_in (Default: not_checked_in)
+- checkedInAt: Date (Optional, default: null)
+- checkedInBy: ObjectId (Users, optional, default: null)
+- expiresAt: Date (Optional, default: null)
+- deletedAt: Date (Optional, default: null)
 - createdAt: Date
 - updatedAt: Date
 

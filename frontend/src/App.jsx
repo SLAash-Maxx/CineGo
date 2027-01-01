@@ -21,6 +21,7 @@ import Checkout from "./modules/bookings/customer/Checkout";
 import BookingConfirmation from "./modules/bookings/customer/BookingConfirmation";
 import MyBookings from "./modules/bookings/customer/MyBookings";
 import BookingManagement from "./modules/bookings/admin/BookingManagement";
+import TicketCheckIn from "./modules/bookings/admin/TicketCheckIn";
 
 function App() {
     return (
@@ -116,6 +117,11 @@ function App() {
                     <Route
                         path="bookings"
                         element={<BookingManagement />}
+                    />
+
+                    <Route
+                        path="check-in"
+                        element={<TicketCheckIn />}
                     />
 
                 </Route>

@@ -11,6 +11,7 @@ import {
     CalendarClock,
     Armchair,
     Ticket,
+    QrCode,
     Menu,
     X
 } from "lucide-react";
@@ -24,7 +25,8 @@ const menuItems = [
     { name: "Cinemas & Halls", path: "/admin/cinemas", icon: Building2 },
     { name: "Showtimes", path: "/admin/showtimes", icon: CalendarClock },
     { name: "Seats", path: "/admin/seats", icon: Armchair },
-    { name: "Bookings", path: "/admin/bookings", icon: Ticket }
+    { name: "Bookings", path: "/admin/bookings", icon: Ticket },
+    { name: "Ticket Check-In", path: "/admin/check-in", icon: QrCode }
 ];
 
 function AdminLayout() {

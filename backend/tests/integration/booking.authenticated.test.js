@@ -916,6 +916,373 @@ describeDB("Authenticated Booking API Tests", function () {
         });
     });
 
+    describe("Authenticated Booking Payments", function () {
+
+        let originalPaymentSetting;
+
+        beforeEach(function () {
+            originalPaymentSetting =
+                process.env.ENABLE_SIMULATED_PAYMENTS;
+
+            process.env.ENABLE_SIMULATED_PAYMENTS = "true";
+        });
+
+        afterEach(function () {
+            if (originalPaymentSetting === undefined) {
+                delete process.env.ENABLE_SIMULATED_PAYMENTS;
+            } else {
+                process.env.ENABLE_SIMULATED_PAYMENTS =
+                    originalPaymentSetting;
+            }
+        });
+
+        function payBooking(booking, owner = customer, body = {}) {
+            return request(app)
+                .post(`/api/bookings/${booking._id}/payment`)
+                .set("Authorization", authorization(owner))
+                .send(body);
+        }
+
+        async function assertPending(booking) {
+            const stored = await Booking.findById(booking._id);
+
+            assert.equal(stored.bookingStatus, "pending");
+            assert.equal(stored.paymentStatus, "pending");
+
+            assert.equal(
+                await SeatReservation.countDocuments({
+                    bookingId: booking._id,
+                    status: "booked"
+                }),
+                0
+            );
+        }
+
+        it("should confirm payment and book all reserved seats", async function () {
+
+            const booking = await createCustomerBooking(
+                customer,
+                [seatA, seatB]
+            );
+
+            const response = await payBooking(booking);
+
+            assert.equal(
+                response.status,
+                200,
+                JSON.stringify(response.body)
+            );
+
+            assert.equal(response.body.success, true);
+            assert.equal(response.body.data.totalAmount, 3000);
+
+            const stored = await Booking.findById(booking._id);
+
+            assert.equal(stored.bookingStatus, "confirmed");
+            assert.equal(stored.paymentStatus, "paid");
+            assert.equal(stored.expiresAt, null);
+
+            assert.equal(
+                await SeatReservation.countDocuments({
+                    bookingId: booking._id,
+                    userId: customer._id,
+                    status: "booked",
+                    expiresAt: null
+                }),
+                2
+            );
+        });
+
+        it("should reject payment without JWT authentication", async function () {
+
+            const booking = await createCustomerBooking();
+
+            const response = await request(app)
+                .post(`/api/bookings/${booking._id}/payment`)
+                .send({});
+
+            assert.equal(response.status, 401);
+
+            await assertPending(booking);
+        });
+
+        it("should reject invalid JWT authentication", async function () {
+
+            const booking = await createCustomerBooking();
+
+            const response = await request(app)
+                .post(`/api/bookings/${booking._id}/payment`)
+                .set("Authorization", "Bearer invalid-token")
+                .send({});
+
+            assert.equal(response.status, 401);
+
+            await assertPending(booking);
+        });
+
+        it("should reject expired JWT authentication", async function () {
+
+            const booking = await createCustomerBooking();
+
+            const response = await request(app)
+                .post(`/api/bookings/${booking._id}/payment`)
+                .set(
+                    "Authorization",
+                    `Bearer ${tokenFor(customer, "-1h")}`
+                )
+                .send({});
+
+            assert.equal(response.status, 401);
+
+            await assertPending(booking);
+        });
+
+        it("should reject payments when simulation is disabled", async function () {
+
+            const booking = await createCustomerBooking();
+
+            process.env.ENABLE_SIMULATED_PAYMENTS = "false";
+
+            const response = await payBooking(booking);
+
+            assert.equal(response.status, 403);
+
+            await assertPending(booking);
+        });
+
+        it("should disable simulated payments by default", async function () {
+
+            const booking = await createCustomerBooking();
+
+            delete process.env.ENABLE_SIMULATED_PAYMENTS;
+
+            const response = await payBooking(booking);
+
+            assert.equal(response.status, 403);
+
+            await assertPending(booking);
+        });
+
+        it("should reject payment by another customer", async function () {
+
+            const booking = await createCustomerBooking();
+
+            const response = await payBooking(
+                booking,
+                anotherCustomer
+            );
+
+            assert.equal(response.status, 403);
+
+            await assertPending(booking);
+        });
+
+        it("should reject payment by a non-owner admin", async function () {
+
+            const booking = await createCustomerBooking();
+
+            const response = await payBooking(booking, admin);
+
+            assert.equal(response.status, 403);
+
+            await assertPending(booking);
+        });
+
+        it("should ignore client-controlled payment amounts", async function () {
+
+            const booking = await createCustomerBooking();
+
+            const response = await payBooking(
+                booking,
+                customer,
+                {
+                    totalAmount: 1,
+                    userId: String(anotherCustomer._id),
+                    bookingStatus: "cancelled",
+                    paymentStatus: "refunded"
+                }
+            );
+
+            assert.equal(response.status, 200);
+
+            const stored = await Booking.findById(booking._id);
+
+            assert.equal(stored.totalAmount, 1500);
+            assert.equal(stored.bookingStatus, "confirmed");
+            assert.equal(stored.paymentStatus, "paid");
+
+            assert.equal(
+                String(stored.userId),
+                String(customer._id)
+            );
+        });
+
+        it("should reject expired booking payments", async function () {
+
+            const booking = await createCustomerBooking();
+
+            await Booking.updateOne(
+                { _id: booking._id },
+                {
+                    $set: {
+                        expiresAt: new Date(Date.now() - 1000)
+                    }
+                }
+            );
+
+            const response = await payBooking(booking);
+
+            assert.equal(response.status, 409);
+
+            await assertPending(booking);
+        });
+
+        it("should reject payment for cancelled bookings", async function () {
+
+            const booking = await createCustomerBooking();
+
+            const cancellation = await request(app)
+                .patch(`/api/bookings/${booking._id}/cancel`)
+                .set("Authorization", authorization(customer));
+
+            assert.equal(cancellation.status, 200);
+
+            const response = await payBooking(booking);
+
+            assert.equal(response.status, 409);
+
+            const stored = await Booking.findById(booking._id);
+
+            assert.equal(stored.bookingStatus, "cancelled");
+
+            assert.equal(
+                await SeatReservation.countDocuments({
+                    bookingId: booking._id
+                }),
+                0
+            );
+        });
+
+        it("should reject repeated payments", async function () {
+
+            const booking = await createCustomerBooking();
+
+            const first = await payBooking(booking);
+            const second = await payBooking(booking);
+
+            assert.equal(first.status, 200);
+            assert.equal(second.status, 409);
+
+            assert.equal(
+                await SeatReservation.countDocuments({
+                    bookingId: booking._id,
+                    status: "booked"
+                }),
+                1
+            );
+        });
+
+        it("should prevent concurrent duplicate payments", async function () {
+
+            const booking = await createCustomerBooking(
+                customer,
+                [seatA, seatB]
+            );
+
+            const responses = await Promise.all([
+                payBooking(booking),
+                payBooking(booking)
+            ]);
+
+            const statuses = responses
+                .map(response => response.status)
+                .sort((a, b) => a - b);
+
+            assert.deepEqual(statuses, [200, 409]);
+
+            const stored = await Booking.findById(booking._id);
+
+            assert.equal(stored.bookingStatus, "confirmed");
+            assert.equal(stored.paymentStatus, "paid");
+
+            assert.equal(
+                await Booking.countDocuments({ showtimeId }),
+                1
+            );
+
+            assert.equal(
+                await SeatReservation.countDocuments({
+                    bookingId: booking._id,
+                    status: "booked"
+                }),
+                2
+            );
+        });
+
+        it("should roll back payment when reservations are incomplete", async function () {
+
+            const booking = await createCustomerBooking(
+                customer,
+                [seatA, seatB]
+            );
+
+            await SeatReservation.deleteOne({
+                bookingId: booking._id,
+                seatId: seatB._id
+            });
+
+            const response = await payBooking(booking);
+
+            assert.equal(response.status, 409);
+
+            await assertPending(booking);
+
+            const remaining = await SeatReservation.findOne({
+                bookingId: booking._id,
+                seatId: seatA._id
+            });
+
+            assert.ok(remaining);
+            assert.equal(remaining.status, "held");
+        });
+
+        it("should prevent duplicate customer and admin confirmations", async function () {
+
+            const booking = await createCustomerBooking();
+
+            const responses = await Promise.all([
+                payBooking(booking),
+
+                request(app)
+                    .put(`/api/bookings/${booking._id}`)
+                    .set("Authorization", authorization(admin))
+                    .send({
+                        bookingStatus: "confirmed",
+                        paymentStatus: "paid"
+                    })
+            ]);
+
+            const statuses = responses
+                .map(response => response.status)
+                .sort((a, b) => a - b);
+
+            assert.deepEqual(statuses, [200, 409]);
+
+            const stored = await Booking.findById(booking._id);
+
+            assert.equal(stored.bookingStatus, "confirmed");
+            assert.equal(stored.paymentStatus, "paid");
+
+            assert.equal(
+                await SeatReservation.countDocuments({
+                    bookingId: booking._id,
+                    status: "booked"
+                }),
+                1
+            );
+        });
+    });
+
     describe("Concurrent Booking API Requests", function () {
 
         it("should prevent concurrent duplicate booking requests", async function () {

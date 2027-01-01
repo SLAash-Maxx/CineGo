@@ -151,7 +151,7 @@ const getHalls = async (req, res) => {
             message: "Halls fetched successfully",
             data: enrichedHalls
         });
-    } catch (error) {
+    } catch {
         return res.status(500).json({
             success: false,
             message: "Failed to fetch halls",
@@ -214,7 +214,7 @@ const getHallsByCinema = async (req, res) => {
             message: "Cinema halls fetched successfully",
             data: enrichedHalls
         });
-    } catch (error) {
+    } catch {
         return res.status(500).json({
             success: false,
             message: "Failed to fetch halls for cinema",
@@ -257,7 +257,7 @@ const getHallById = async (req, res) => {
             message: "Hall fetched successfully",
             data: enrichedHall
         });
-    } catch (error) {
+    } catch {
         return res.status(500).json({
             success: false,
             message: "Failed to fetch hall",
@@ -466,7 +466,7 @@ const deactivateHall = async (req, res) => {
             message: "Hall deactivated successfully",
             data: deactivatedHall
         });
-    } catch (error) {
+    } catch {
         return res.status(500).json({
             success: false,
             message: "Failed to deactivate hall",

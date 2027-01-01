@@ -18,7 +18,10 @@ describe("Movie API Tests", () => {
     let customerToken;
     let expiredAdminToken;
     const originals = {};
+<<<<<<< HEAD
     const originalSecret = process.env.JWT_SECRET;
+=======
+>>>>>>> origin/develop
 
     before(async () => {
         ({ expect } = await import("chai"));
@@ -41,6 +44,15 @@ describe("Movie API Tests", () => {
         User.findById = originals.findUser;
         if (originalSecret === undefined) delete process.env.JWT_SECRET;
         else process.env.JWT_SECRET = originalSecret;
+    });
+
+    beforeEach(() => {
+        adminToken = createTestToken({ id: "675f00000000000000000001", role: "admin" });
+        customerToken = createTestToken({ id: "675f00000000000000000002", role: "customer" });
+        expiredAdminToken = createTestToken(
+            { id: "675f00000000000000000001", role: "admin" },
+            -60
+        );
     });
 
     afterEach(() => {

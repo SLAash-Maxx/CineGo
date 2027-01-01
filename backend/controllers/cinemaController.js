@@ -80,7 +80,7 @@ const getCinemas = async (req, res) => {
             message: "Cinemas fetched successfully",
             data: cinemas
         });
-    } catch (error) {
+    } catch {
         return res.status(500).json({
             success: false,
             message: "Failed to fetch cinemas",
@@ -121,7 +121,7 @@ const getCinemaById = async (req, res) => {
             message: "Cinema fetched successfully",
             data: cinema
         });
-    } catch (error) {
+    } catch {
         return res.status(500).json({
             success: false,
             message: "Failed to fetch cinema",
@@ -278,7 +278,7 @@ const deactivateCinema = async (req, res) => {
             message: "Cinema deactivated successfully",
             data: deactivatedCinema
         });
-    } catch (error) {
+    } catch {
         return res.status(500).json({
             success: false,
             message: "Failed to deactivate cinema",

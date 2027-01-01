@@ -46,7 +46,7 @@
     display: flex;
     align-items: center;
     gap: 18px;
-    padding-bottom: 24px;
+    padding-bottom: 20px;
     border-bottom: 1px solid #292D38;
 }
 
@@ -66,11 +66,54 @@
     font-size: 14px;
 }
 
+/* Check-in status badge */
+
+.bk-ticket-checkin {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 20px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+}
+
+.bk-ticket-checkin-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.bk-ticket-checkin-label strong {
+    font-size: 13px;
+    letter-spacing: 0.4px;
+}
+
+.bk-ticket-checkin-ready {
+    background: rgba(34, 197, 94, 0.1);
+    border: 1px solid rgba(34, 197, 94, 0.35);
+    color: #4ADE80;
+}
+
+.bk-ticket-checkin-checked-in {
+    background: rgba(59, 130, 246, 0.12);
+    border: 1px solid rgba(59, 130, 246, 0.4);
+    color: #60A5FA;
+}
+
+.bk-ticket-checkin-cancelled {
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    color: #F87171;
+}
+
 .bk-ticket-details {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 24px;
-    padding: 26px 0;
+    padding: 24px 0;
 }
 
 .bk-ticket-detail {
@@ -142,11 +185,90 @@
     overflow-wrap: anywhere;
 }
 
-.bk-ticket-footer strong {
-    display: block;
+/* QR Code Container (high-contrast white quiet zone for reliable scanning on dark UI) */
+
+.bk-ticket-qr-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
     margin-bottom: 20px;
-    font-size: 14px;
+}
+
+.bk-ticket-qr-frame {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    background: #FFFFFF;
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.bk-ticket-qr-image {
+    display: block;
+    width: 180px;
+    height: 180px;
+    image-rendering: pixelated;
+}
+
+.bk-ticket-qr-caption {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #9CA3AF;
+    font-size: 12px;
+    letter-spacing: 0.4px;
+}
+
+.bk-ticket-footer strong.bk-ticket-ref {
+    display: block;
+    margin-bottom: 16px;
+    font-size: 15px;
     letter-spacing: 1px;
+}
+
+/* Ticket action buttons */
+
+.bk-ticket-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 18px;
+}
+
+.bk-ticket-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 16px;
+    min-height: 40px;
+    border-radius: 8px;
+    border: 1px solid #3B404C;
+    background: #1F232E;
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.bk-ticket-action-btn:hover {
+    background: #2C3140;
+    border-color: #525866;
+}
+
+.bk-ticket-action-primary {
+    background: #E50914;
+    border-color: #E50914;
+}
+
+.bk-ticket-action-primary:hover {
+    background: #B20710;
+    border-color: #B20710;
 }
 
 .bk-ticket-disclaimer {
@@ -178,5 +300,73 @@
 
     .bk-ticket-movie h2 {
         font-size: 22px;
+    }
+
+    .bk-ticket-qr-image {
+        width: 156px;
+        height: 156px;
+    }
+
+    .bk-ticket-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
+@media print {
+    body * {
+        visibility: hidden;
+    }
+
+    .bk-ticket,
+    .bk-ticket * {
+        visibility: visible;
+    }
+
+    .bk-ticket {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        margin: 0 auto;
+        max-width: 650px;
+        background: #FFFFFF !important;
+        color: #111827 !important;
+        border: 1px solid #D1D5DB !important;
+        box-shadow: none !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .bk-ticket-header {
+        background: #E50914 !important;
+        color: #FFFFFF !important;
+    }
+
+    .bk-ticket-payment,
+    .bk-ticket-footer {
+        background: #F9FAFB !important;
+        color: #111827 !important;
+    }
+
+    .bk-ticket p,
+    .bk-ticket small,
+    .bk-ticket-qr-caption {
+        color: #4B5563 !important;
+    }
+
+    .bk-ticket-seats span {
+        background: #FEE2E2 !important;
+        color: #991B1B !important;
+        border-color: #E50914 !important;
+    }
+
+    .bk-ticket-qr-frame {
+        box-shadow: none !important;
+        border: 1px solid #E5E7EB;
+    }
+
+    .bk-ticket-actions {
+        display: none !important;
     }
 }

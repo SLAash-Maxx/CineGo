@@ -6,7 +6,8 @@ const {
 
 const createBookingRoutes = ({
     bookingService,
-    authenticate
+    authenticate,
+    requireAdmin
 }) => {
 
     if (typeof authenticate !== "function") {
@@ -14,6 +15,21 @@ const createBookingRoutes = ({
             "Authentication middleware is required"
         );
     }
+
+    const adminGuard =
+        typeof requireAdmin === "function"
+            ? requireAdmin
+            : (req, res, next) => {
+                if (req.user?.role !== "admin") {
+                    return res.status(403).json({
+                        success: false,
+                        message: "Admin access required",
+                        errors: []
+                    });
+                }
+
+                return next();
+            };
 
     const router = express.Router();
 
@@ -27,9 +43,27 @@ const createBookingRoutes = ({
 
     router.get("/my", authenticate, controller.getMyBookings);
 
+    router.post(
+        "/ticket/verify",
+        authenticate,
+        adminGuard,
+        controller.verifyTicketForCheckIn
+    );
+
+    router.patch(
+        "/ticket/check-in",
+        authenticate,
+        adminGuard,
+        controller.checkInBookingTicket
+    );
+
+    router.get("/:id/ticket", authenticate, controller.getBookingTicket);
+
     router.get("/:id", authenticate, controller.getBookingById);
 
     router.patch("/:id/cancel", authenticate, controller.cancelBooking);
+
+    router.post("/:id/payment",authenticate,controller.processBookingPayment);
 
     router.put("/:id", authenticate, controller.updateBooking);
 
