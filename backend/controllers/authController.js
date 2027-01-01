@@ -15,7 +15,6 @@ const register = async (req, res) => {
     return ok(res, { user }, "Account created", 201);
 };
 
-// Compared against when the email is unknown, so both cases take about the same time
 const DUMMY_HASH = bcrypt.hashSync("no-such-account", 10);
 
 const login = async (req, res) => {
