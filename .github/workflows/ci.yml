@@ -41,6 +41,14 @@ jobs:
       - name: Run backend tests
         run: npm test
 
+      - name: Run user database tests
+        run: |
+          docker run -d --name mongo -p 27017:27017 mongo:8.0 --replSet rs0
+          until docker exec mongo mongosh --quiet --eval 'db.runCommand({ping:1})'; do sleep 2; done
+          docker exec mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+          until docker exec mongo mongosh --quiet --eval 'if (!db.hello().isWritablePrimary) quit(1)'; do sleep 2; done
+          MONGO_TEST_URI="mongodb://127.0.0.1:27017/cinego_test?replicaSet=rs0&directConnection=true" npx mocha tests/integration/auth.flow.test.js tests/integration/userCrud.test.js --exit
+
   frontend-build:
     name: Frontend Build
     runs-on: ubuntu-latest
@@ -65,6 +73,9 @@ jobs:
 
       - name: Run frontend tests
         run: npm test
+
+      - name: Lint frontend
+        run: npm run lint
 
       - name: Build frontend
         run: npm run build
