@@ -31,6 +31,7 @@ services:
       MONGO_URI: mongodb://mongodb:27017/cinego?replicaSet=rs0
       CLIENT_URL: http://localhost:8080
       JWT_SECRET: ${JWT_SECRET:-}
+      TRUST_PROXY: "1"
     depends_on:
       mongodb:
         condition: service_healthy
