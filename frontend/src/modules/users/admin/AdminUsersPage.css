@@ -75,3 +75,28 @@
     border: 1px solid var(--border);
     border-radius: 8px;
 }
+
+.admin-users select:focus-visible,
+.admin-users-form select:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+    .admin-users-filters {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .admin-users-filters .cg-input-group {
+        flex: none;
+    }
+
+    .admin-users-filters select {
+        width: 100%;
+    }
+
+    .admin-users-pages {
+        justify-content: space-between;
+    }
+}
