@@ -179,6 +179,9 @@ function Checkout() {
         !paymentOutcomeUnknown &&
         !liveBookingExpired;
 
+    const paymentEnabled =
+        demoPaymentEnabled || livePaymentEnabled;
+
     async function handleCreateLiveBooking() {
         if (
             booking.simulated !== false ||
@@ -379,6 +382,15 @@ function Checkout() {
 
     async function handlePayment() {
         if (
+            paymentLock.current ||
+            paymentResult ||
+            paidBooking ||
+            paymentOutcomeUnknown
+        ) {
+            return;
+        }
+
+        if (
             booking.simulated === false &&
             !canResumeBookingPayment({
                 ...liveBooking,
@@ -391,6 +403,9 @@ function Checkout() {
             );
             return;
         }
+
+        if (!paymentEnabled) return;
+
         const requestVersion = checkoutVersion.current;
 
         paymentLock.current = true;
