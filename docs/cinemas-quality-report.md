@@ -2,7 +2,7 @@
 
 - **Module:** Cinema & Hall Management (Member 3)
 - **Branch:** `feature/cinemas`
-- **Verification Date:** 31 December 2026
+- **Verification Date:** 2 January 2027
 - **Purpose:** Verified static code analysis metrics, automated test counts, and design practices for PUSL3120 Group Report (D1).
 
 ---
@@ -38,27 +38,27 @@ Command executed against all 11 Member 3 frontend source and test files (`src/mo
 
 ---
 
-## 2. Automated Test Suite Evidence (89 Member 3 Tests Passing)
+## 2. Automated Test Suite Evidence (97 Member 3 Tests Passing)
 
-### 2.1 Backend Automated Tests (Mocha + Chai + Supertest) — 75 Passing
+### 2.1 Backend Automated Tests (Mocha + Chai + Supertest) — 79 Passing
 | Test File | Type | Passing | Coverage Focus |
 |---|---|---|---|
-| `backend/tests/unit/cinema.model.test.js` | Unit | 8 | Required fields, trimming, lengths, Sri Lankan/international phone validation, timestamps, status enum |
-| `backend/tests/unit/hall.model.test.js` | Unit | 9 | `Cinema` ObjectId ref, compound unique index `{ cinemaId, name }`, absence of manual `capacity`, trimming, status enum |
+| `backend/tests/unit/cinema.model.test.js` | Unit | 10 | Required fields, trimming, min/max boundary values, Sri Lankan/international phone validation, timestamps, status enum |
+| `backend/tests/unit/hall.model.test.js` | Unit | 11 | `Cinema` ObjectId ref, compound unique index `{ cinemaId, name }`, absence of manual `capacity`, min/max boundary values, trimming, status enum |
 | `backend/tests/unit/cinema.api.test.js` | Unit / API | 20 | `GET/POST/PUT/DELETE /api/cinemas`, query filters, field allowlisting, safe deactivation, safe `500` handling |
 | `backend/tests/unit/hall.api.test.js` | Unit / API | 20 | `GET/POST/PUT/DELETE /api/halls` & `/cinema/:cinemaId`, route ordering, parent cinema checks, `409` duplicate conflicts |
 | `backend/tests/unit/cinemas.seed.test.js` | Contract | 4 | Deterministic ObjectIds, schema validation for all seed records, active parent references, unique hall names |
 | `backend/tests/unit/hallCapacity.service.test.js` | Unit / API | 4 | Active-seat `$match`/`$group` aggregation, ID deduplication, derived `capacity` on all 3 Hall `GET` endpoints |
 | `backend/tests/integration/cinemaHall.integration.test.js` | Integration | 9 | End-to-end Cinema ↔ Hall reference integrity, screen types, branch-scoped uniqueness, safe deactivation preservation, `401`/`403` admin JWT authorization |
 | `backend/tests/integration/cinemaHall.smoke.test.js` | Smoke | 1 | Full `health -> auth -> cinema -> hall -> derived capacity -> update -> safe deactivation` lifecycle |
-| **Backend Subtotal** | | **75** | **0 failing** |
+| **Backend Subtotal** | | **79** | **0 failing** |
 
-### 2.2 Frontend Automated Tests (`node --test`) — 14 Passing
+### 2.2 Frontend Automated Tests (`node --test`) — 18 Passing
 | Test File | Type | Passing | Coverage Focus |
 |---|---|---|---|
-| `frontend/tests/unit/cinemaHelpers.test.js` | Unit | 8 | `validateCinemaForm`, `validateHallForm`, `buildShowtimesUrl`, `filterCustomerCinemas` |
+| `frontend/tests/unit/cinemaHelpers.test.js` | Unit | 12 | `validateCinemaForm`, `validateHallForm` (including boundary-value analysis), `buildShowtimesUrl`, `filterCustomerCinemas` |
 | `frontend/tests/unit/cinemaService.test.js` | Unit | 6 | `buildParams`, `extractApiError`, `getAuthConfig`, and all 10 `createCinemaApiClient` CRUD calls with Bearer auth |
-| **Frontend Subtotal** | | **14** | **0 failing** |
+| **Frontend Subtotal** | | **18** | **0 failing** |
 
 ### 2.3 Production Build Verification
 - `frontend`: `npm run build` (`vite build`) — **Succeeded** (`0` errors).
