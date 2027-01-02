@@ -2,6 +2,8 @@ import { useEffect, useState, useRef } from "react";
 import {Link,useLocation,useNavigate} from "react-router-dom";
 import {Film,MapPin,CalendarDays,Clock,Armchair,ArrowLeft,} from "lucide-react";
 import BookingSummary from "../components/BookingSummary";
+import BookingCountdown from "../components/BookingCountdown";
+import { canResumeBookingPayment } from "../utils/bookingExpiry";
 import {getCheckoutData,createLiveBooking,processLivePayment,recoverLivePayment,getLiveBookingTicket} from "../services/bookingApi";
 import "./Checkout.css";
 import { calculateBookingTotal } from "../utils/bookingPricing";
@@ -31,6 +33,7 @@ function Checkout() {
     const [ticketError, setTicketError] = useState("");
     const ticketLock = useRef(false);
     const [liveBooking, setLiveBooking] = useState(null);
+    const [bookingNow, setBookingNow] = useState(Date.now);
     const [creatingBooking, setCreatingBooking] = useState(false);
     const [bookingCreationError, setBookingCreationError] = useState("");
     const [bookingOutcomeUnknown, setBookingOutcomeUnknown] = useState(false);
@@ -89,6 +92,18 @@ function Checkout() {
         };
     }, [location.state]);
 
+    useEffect(() => {
+        if (!liveBooking || paidBooking) return;
+
+        setBookingNow(Date.now());
+
+        const timer = setInterval(() => {
+            setBookingNow(Date.now());
+        }, 1000);
+
+        return () => clearInterval(timer);
+    }, [liveBooking, paidBooking]);
+
     if (loading) {
         return (
             <section className="bk-checkout">
@@ -143,16 +158,26 @@ function Checkout() {
         import.meta.env.DEV &&
         import.meta.env.VITE_BOOKING_MOCK === "true";
 
+    const liveBookingExpired =
+        Boolean(liveBooking) &&
+        !paidBooking &&
+        !canResumeBookingPayment(
+            {
+                ...liveBooking,
+                simulated: false,
+                startTime: booking.startTime
+            },
+            bookingNow
+        );
+
     const livePaymentEnabled =
         booking?.simulated === false &&
         Boolean(liveBooking) &&
         liveBooking.bookingStatus === "pending" &&
         liveBooking.paymentStatus === "pending" &&
         !paidBooking &&
-        !paymentOutcomeUnknown;
-
-    const paymentEnabled =
-        demoPaymentEnabled || livePaymentEnabled;
+        !paymentOutcomeUnknown &&
+        !liveBookingExpired;
 
     async function handleCreateLiveBooking() {
         if (
@@ -354,15 +379,18 @@ function Checkout() {
 
     async function handlePayment() {
         if (
-            !paymentEnabled ||
-            paymentLock.current ||
-            paymentResult ||
-            paidBooking ||
-            paymentOutcomeUnknown
+            booking.simulated === false &&
+            !canResumeBookingPayment({
+                ...liveBooking,
+                simulated: false,
+                startTime: booking.startTime
+            })
         ) {
+            setPaymentError(
+                "Your booking has expired. Please make a new booking."
+            );
             return;
         }
-
         const requestVersion = checkoutVersion.current;
 
         paymentLock.current = true;
@@ -551,6 +579,20 @@ function Checkout() {
                         Booking Reference: {liveBooking.bookingReference}
                     </p>
 
+                    {!paidBooking && !paymentOutcomeUnknown && (
+                        <div className="bk-expiry-time">
+                            <span>Payment time remaining:</span>
+
+                            <BookingCountdown
+                                booking={{
+                                    ...liveBooking,
+                                    simulated: false,
+                                    startTime: booking.startTime
+                                }}
+                            />
+                        </div>
+                    )}
+
                     <p>
                         Booking Status: {paidBooking
                             ? "Confirmed"
@@ -575,6 +617,15 @@ function Checkout() {
                     </p>
                 </div>
             )}
+
+            {liveBookingExpired &&
+                !paymentOutcomeUnknown &&
+                !processing && (
+                    <p role="alert" className="bk-payment-error">
+                        Your booking has expired.
+                        Please select your seats and make a new booking.
+                    </p>
+                )}
 
             {paymentError && (
                 <p role="alert" className="bk-payment-error">

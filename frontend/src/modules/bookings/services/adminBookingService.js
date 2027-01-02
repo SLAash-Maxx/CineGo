@@ -6,8 +6,8 @@ import {
     deleteAdminBooking
 } from "./bookingHistoryService.js";
 
-export async function fetchAdminBookings() {
-    return getAdminBookings();
+export async function fetchAdminBookings(options = {}) {
+    return getAdminBookings(options);
 }
 
 export async function fetchAdminBookingById(bookingId) {

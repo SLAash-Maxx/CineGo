@@ -61,20 +61,28 @@ export default function BookingManagement() {
 
     useEffect(() => {
         let active = true;
+        const controller = new AbortController();
 
         async function loadBookings() {
             setLoading(true);
             setError("");
 
             try {
-                const data = await fetchAdminBookings();
+                const data = await fetchAdminBookings({
+                    signal: controller.signal
+                });
 
                 if (active) {
                     setBookings(data);
                 }
             } catch (err) {
-                if (active) {
-                    setError(err.message);
+                if (active && !controller.signal.aborted) {
+                    setBookings([]);
+                    setError(
+                        err.response?.data?.message ||
+                        err.message ||
+                        "Unable to load bookings."
+                    );
                 }
             } finally {
                 if (active) {
@@ -87,6 +95,7 @@ export default function BookingManagement() {
 
         return () => {
             active = false;
+            controller.abort();
         };
     }, [refreshKey]);
 
@@ -105,7 +114,21 @@ export default function BookingManagement() {
     }
 
     async function handleBookingAction(action, booking) {
-        if (processing) return;
+        if (processing || loading || !booking) return;
+
+        const allowed =
+            action === "confirm"
+                ? canConfirmAdminBooking(booking)
+                : action === "cancel"
+                    ? canCancelAdminBooking(booking)
+                    : action === "delete"
+                        ? canDeleteAdminBooking(booking)
+                        : false;
+
+        if (!allowed) {
+            setActionError("This booking action is not available.");
+            return;
+        }
 
         const confirmed = window.confirm(
             `Are you sure you want to ${action} booking ${booking.bookingReference}?`
@@ -126,32 +149,47 @@ export default function BookingManagement() {
                 updatedBooking = await cancelBooking(booking._id);
             } else if (action === "delete") {
                 updatedBooking = await deleteBooking(booking._id);
-            } else {
-                throw new Error("Invalid booking action.");
             }
 
-            setBookings(current =>
-                current
-                    .map(item =>
-                        item._id === booking._id
-                            ? updatedBooking
-                            : item
-                    )
-                    .filter(item => !item.deletedAt)
-            );
+            if (booking.simulated === true) {
+                setBookings(current =>
+                    current
+                        .map(item =>
+                            item._id === booking._id
+                                ? updatedBooking
+                                : item
+                        )
+                        .filter(item => !item.deletedAt)
+                );
+            } else {
+                setLoading(true);
+                setRefreshKey(current => current + 1);
+            }
 
             setSelectedBooking(null);
 
             setActionSuccess(
-                `Booking ${action === "confirm"
-                    ? "confirmed"
-                    : action === "cancel"
-                        ? "cancelled"
-                        : "deleted"} successfully.`
+                `Booking ${
+                    action === "confirm"
+                        ? "confirmed"
+                        : action === "cancel"
+                            ? "cancelled"
+                            : "deleted"
+                } successfully.`
             );
 
         } catch (err) {
-            setActionError(err.message);
+            setActionError(
+                err.response?.data?.message ||
+                err.message ||
+                "Unable to complete booking action."
+            );
+
+            if (booking.simulated === false) {
+                setSelectedBooking(null);
+                setLoading(true);
+                setRefreshKey(current => current + 1);
+            }
         } finally {
             setProcessing(false);
         }
@@ -183,7 +221,7 @@ export default function BookingManagement() {
             color: "red"
         },
         {
-            label: "Demo Revenue",
+            label: "Simulated Revenue",
             value: formatCurrency(stats.totalRevenue),
             icon: Wallet,
             color: "green"
@@ -226,8 +264,10 @@ export default function BookingManagement() {
             ) : (
                 <>
                     <div className="abm-notice">
-                        Development demo mode. No real payments
-                        or database changes are performed.
+                        {import.meta.env.DEV &&
+                        import.meta.env.VITE_BOOKING_MOCK === "true"
+                            ? "Development demo mode. No real payments or database changes are performed."
+                            : "Live database bookings. Payments and refunds are simulated."}
                     </div>
 
                     {actionSuccess && (
