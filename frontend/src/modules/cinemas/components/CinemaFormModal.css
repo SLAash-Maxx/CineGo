@@ -1,7 +1,11 @@
 .cg-cinema-form {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
+}
+
+.cg-cinema-form .cg-input-group {
+    margin-bottom: 12px;
 }
 
 .cg-cinema-form-error {
@@ -11,14 +15,14 @@
     padding: 12px 14px;
     border-radius: 8px;
     font-size: 0.9rem;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
 }
 
 .cg-cinema-form-select-group {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    margin-bottom: 16px;
+    gap: 6px;
+    margin-bottom: 12px;
 }
 
 .cg-cinema-form-select-group label {
@@ -29,7 +33,7 @@
 
 .cg-cinema-form-select {
     width: 100%;
-    padding: 12px 14px;
+    padding: 10px 14px;
     border-radius: 8px;
     border: 1px solid var(--border);
     background: var(--background);
@@ -47,9 +51,15 @@
 }
 
 .cg-cinema-form-actions {
+    position: sticky;
+    bottom: 0;
     display: flex;
     justify-content: flex-end;
     gap: 10px;
     margin-top: 8px;
+    padding-top: 12px;
+    padding-bottom: 4px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
     flex-wrap: wrap;
 }
