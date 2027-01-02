@@ -205,3 +205,144 @@ describe("Movie API Client - CRUD Operations", () => {
         );
     });
 });
+
+describe("Movie API Client - Edge Cases & Error Handling", () => {
+    it("falls through whitespace or non-string tokens and ignores invalid storage objects", () => {
+        assert.deepEqual(
+            getAuthHeaders(
+                createMemoryStorage({
+                    token: "   ",
+                    cinego_token: 12345,
+                    authToken: "valid-fallback-jwt"
+                })
+            ),
+            { Authorization: "Bearer valid-fallback-jwt" }
+        );
+
+        assert.deepEqual(getAuthHeaders({}), {});
+        assert.deepEqual(getAuthHeaders({ getItem: "not-a-function" }), {});
+    });
+
+    it("ignores non-string filter values and handles default empty arguments", () => {
+        assert.deepEqual(buildMovieQueryParams(), {});
+        assert.deepEqual(
+            buildMovieQueryParams({
+                includeInactive: false,
+                search: 123,
+                genre: null,
+                status: ["now_showing"]
+            }),
+            {}
+        );
+    });
+
+    it("getMovies omits signal when not provided and returns empty array for non-array payloads", async () => {
+        let capturedConfig = null;
+        const mockClient = {
+            get: async (_url, config) => {
+                capturedConfig = config;
+                return { data: { success: true, data: { invalid: true } } };
+            }
+        };
+
+        const service = createMovieService(mockClient, { storage: null });
+        const result = await service.getMovies({ includeInactive: true });
+
+        assert.deepEqual(result, []);
+        assert.deepEqual(capturedConfig.params, { includeInactive: "true" });
+        assert.equal("signal" in capturedConfig, false);
+    });
+
+    it("getMovieById passes undefined config without signal and returns null when data is absent", async () => {
+        let captured = null;
+        const mockClient = {
+            get: async (url, config) => {
+                captured = { url, config };
+                return { data: { success: true } };
+            }
+        };
+
+        const service = createMovieService(mockClient, { storage: null });
+        const movie = await service.getMovieById("675f10000000000000000101");
+
+        assert.equal(captured.url, "/api/movies/675f10000000000000000101");
+        assert.equal(captured.config, undefined);
+        assert.equal(movie, null);
+    });
+
+    it("createMovie and updateMovie encode IDs, send empty headers without token, and handle null data", async () => {
+        let postCaptured = null;
+        let putCaptured = null;
+        const mockClient = {
+            post: async (url, body, config) => {
+                postCaptured = { url, body, config };
+                return { data: {} };
+            },
+            put: async (url, body, config) => {
+                putCaptured = { url, body, config };
+                return { data: {} };
+            }
+        };
+
+        const service = createMovieService(mockClient, { storage: createMemoryStorage({}) });
+        const created = await service.createMovie({ title: "Test" });
+        const updated = await service.updateMovie(" movie/42 ", { status: "now_showing" });
+
+        assert.equal(created, null);
+        assert.equal(updated, null);
+        assert.deepEqual(postCaptured.config.headers, {});
+        assert.equal(putCaptured.url, "/api/movies/movie%2F42");
+        assert.deepEqual(putCaptured.config.headers, {});
+    });
+
+    it("deactivateMovie preserves server message, encodes ID, and handles missing movie data", async () => {
+        let captured = null;
+        const mockClient = {
+            delete: async (url, config) => {
+                captured = { url, config };
+                return {
+                    data: {
+                        success: true,
+                        message: "Movie archived by admin"
+                    }
+                };
+            }
+        };
+
+        const service = createMovieService(mockClient, {
+            storage: createMemoryStorage({ authToken: "admin-jwt" })
+        });
+        const result = await service.deactivateMovie(" id/with space ");
+
+        assert.equal(captured.url, "/api/movies/id%2Fwith%20space");
+        assert.equal(result.movie, null);
+        assert.equal(result.message, "Movie archived by admin");
+    });
+
+    it("propagates validation and cancellation errors from read and write endpoints", async () => {
+        const cancelError = Object.assign(new Error("Canceled"), { code: "ERR_CANCELED" });
+        const validationError = Object.assign(new Error("Bad Request"), {
+            response: { status: 400, data: { message: "Invalid poster URL" } }
+        });
+
+        const mockClient = {
+            get: async () => {
+                throw cancelError;
+            },
+            post: async () => {
+                throw validationError;
+            }
+        };
+
+        const service = createMovieService(mockClient, { storage: null });
+
+        await assert.rejects(
+            () => service.getMovies({ status: "now_showing" }),
+            (err) => err === cancelError && err.code === "ERR_CANCELED"
+        );
+        await assert.rejects(
+            () => service.createMovie({ title: "" }),
+            (err) => err === validationError && err.response.status === 400
+        );
+    });
+});
