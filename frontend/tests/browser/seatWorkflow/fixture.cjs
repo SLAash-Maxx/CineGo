@@ -24,7 +24,7 @@ async function wait(label,fn){
 }
 async function run(){
  const mode=process.argv[2];
- assert.ok(['payment','expiry','cancellation','responsive'].includes(mode),'Use run.cjs');
+ assert.ok(['payment','expiry','cancellation','responsive','hold-refresh'].includes(mode),'Use run.cjs');
  log('Evidence',out);
  docker('network','create',prefix);network=true;
  const mongo=start('mongodb','mongo:8.0','mongod','--replSet','rs0','--bind_ip_all');
@@ -104,6 +104,7 @@ async function run(){
  await seat(b,'held').waitFor();assert.ok(await seat(b,'held').isDisabled());
  log('PASS A held A1 and B saw it disabled without reload');
  await b.screenshot({path:path.join(out,'B-held.png')});
+ if(mode==='hold-refresh') return require('./holdRefresh.cjs')({a,b,query,id,base,log,out,seat,change});
  await change(a,'release','.seat-release-button');
  await seat(b,'available').waitFor();
  log('PASS B saw release without reload');

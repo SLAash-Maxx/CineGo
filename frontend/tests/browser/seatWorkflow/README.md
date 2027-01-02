@@ -33,7 +33,12 @@ are made. The frontend is bound to 127.0.0.1:18080. Avoid concurrent runs.
   and admin hall loading. The fixture promotes a temporary user before login.
   Review screenshots for clipping inside panels. Run this check alone with
   `node frontend/tests/browser/seatWorkflow/run.cjs responsive`.
-- `all` runs expiry, cancellation and responsive in separate stacks, including payment once.
+- `hold-refresh` checks the private active-hold endpoint, the original countdown
+  and reservation after reload, owner-only controls, natural five-minute expiry,
+  and another customer reclaiming and releasing that seat. Allow 5-7 minutes.
+  It does not alter reservation timestamps.
+- `all` runs expiry, cancellation, responsive and hold-refresh in separate stacks,
+  including payment once.
 
 Registration and login use the API. Seat selection and checkout use Chromium.
 Set SEAT_HEADED=1 to display the browser. SEAT_EVIDENCE_DIR defaults to the OS
