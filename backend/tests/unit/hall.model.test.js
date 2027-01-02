@@ -113,4 +113,28 @@ describe("Hall Model Unit Tests", function () {
         expect(error).to.not.equal(null);
         expect(error.errors.status).to.not.equal(undefined);
     });
+
+    it("should accept exact min and max length boundaries for name and screenType", async function () {
+        const minBoundary = buildValidHall({
+            name: "A",
+            screenType: "2D"
+        });
+        expect(await getValidationError(minBoundary)).to.equal(null);
+
+        const maxBoundary = buildValidHall({
+            name: "H".repeat(80),
+            screenType: "S".repeat(50)
+        });
+        expect(await getValidationError(maxBoundary)).to.equal(null);
+    });
+
+    it("should reject screenType exceeding maximum length of 50 characters", async function () {
+        const overMax = buildValidHall({
+            screenType: "S".repeat(51)
+        });
+        const error = await getValidationError(overMax);
+
+        expect(error).to.not.equal(null);
+        expect(error.errors.screenType).to.not.equal(undefined);
+    });
 });

@@ -113,4 +113,38 @@ describe("Cinema Model Unit Tests", function () {
         expect(error).to.not.equal(null);
         expect(error.errors.status).to.not.equal(undefined);
     });
+
+    it("should accept exact min and max length boundaries for name, location, address, and phone digits", async function () {
+        const minBoundary = buildValidCinema({
+            name: "CG",
+            location: "SL",
+            address: "12345",
+            contactNumber: "1234567"
+        });
+        expect(await getValidationError(minBoundary)).to.equal(null);
+
+        const maxBoundary = buildValidCinema({
+            name: "C".repeat(120),
+            location: "L".repeat(100),
+            address: "A".repeat(250),
+            contactNumber: "123456789012345"
+        });
+        expect(await getValidationError(maxBoundary)).to.equal(null);
+    });
+
+    it("should reject values exceeding maximum length boundaries", async function () {
+        const overMax = buildValidCinema({
+            name: "C".repeat(121),
+            location: "L".repeat(101),
+            address: "A".repeat(251),
+            contactNumber: "1234567890123456"
+        });
+        const error = await getValidationError(overMax);
+
+        expect(error).to.not.equal(null);
+        expect(error.errors.name).to.not.equal(undefined);
+        expect(error.errors.location).to.not.equal(undefined);
+        expect(error.errors.address).to.not.equal(undefined);
+        expect(error.errors.contactNumber).to.not.equal(undefined);
+    });
 });

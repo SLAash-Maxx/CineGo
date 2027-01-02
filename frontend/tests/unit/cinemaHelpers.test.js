@@ -36,6 +36,43 @@ describe("Cinema & Hall Frontend Helpers", () => {
             assert.ok(errors.contactNumber);
             assert.ok(errors.status);
         });
+
+        it("accepts exact min and max length boundaries and rejects over-max values", () => {
+            assert.deepEqual(
+                validateCinemaForm({
+                    name: "CG",
+                    location: "SL",
+                    address: "12345",
+                    contactNumber: "1234567",
+                    status: "active"
+                }),
+                {}
+            );
+
+            assert.deepEqual(
+                validateCinemaForm({
+                    name: "C".repeat(120),
+                    location: "L".repeat(100),
+                    address: "A".repeat(250),
+                    contactNumber: "123456789012345",
+                    status: "inactive"
+                }),
+                {}
+            );
+
+            const overMax = validateCinemaForm({
+                name: "C".repeat(121),
+                location: "L".repeat(101),
+                address: "A".repeat(251),
+                contactNumber: "1234567890123456",
+                status: "active"
+            });
+
+            assert.ok(overMax.name);
+            assert.ok(overMax.location);
+            assert.ok(overMax.address);
+            assert.ok(overMax.contactNumber);
+        });
     });
 
     describe("validateHallForm", () => {
@@ -63,6 +100,38 @@ describe("Cinema & Hall Frontend Helpers", () => {
             assert.ok(errors.screenType);
             assert.ok(errors.status);
         });
+
+        it("accepts exact min and max boundaries for hall name and screenType and rejects over-max", () => {
+            assert.deepEqual(
+                validateHallForm({
+                    cinemaId: "65f100000000000000000101",
+                    name: "A",
+                    screenType: "2D",
+                    status: "active"
+                }),
+                {}
+            );
+
+            assert.deepEqual(
+                validateHallForm({
+                    cinemaId: "65f100000000000000000101",
+                    name: "H".repeat(80),
+                    screenType: "S".repeat(50),
+                    status: "inactive"
+                }),
+                {}
+            );
+
+            const overMax = validateHallForm({
+                cinemaId: "65f100000000000000000101",
+                name: "H".repeat(81),
+                screenType: "S".repeat(51),
+                status: "active"
+            });
+
+            assert.ok(overMax.name);
+            assert.ok(overMax.screenType);
+        });
     });
 
     describe("buildShowtimesUrl", () => {
@@ -81,6 +150,13 @@ describe("Cinema & Hall Frontend Helpers", () => {
                     hallId: "65f200000000000000000201"
                 }),
                 "/showtimes?cinemaId=65f100000000000000000101&hallId=65f200000000000000000201"
+            );
+        });
+
+        it("trims whitespace and ignores blank IDs", () => {
+            assert.equal(
+                buildShowtimesUrl({ cinemaId: "  c123  ", hallId: "   " }),
+                "/showtimes?cinemaId=c123"
             );
         });
     });
@@ -111,6 +187,14 @@ describe("Cinema & Hall Frontend Helpers", () => {
             const colombo = filterCustomerCinemas(sample, { location: "colombo" });
             assert.equal(colombo.length, 1);
             assert.equal(colombo[0]._id, "1");
+        });
+
+        it("returns empty array safely for non-array input or unmatched combined filters", () => {
+            assert.deepEqual(filterCustomerCinemas(null, { search: "Colombo" }), []);
+            assert.deepEqual(
+                filterCustomerCinemas(sample, { location: "Colombo", search: "Kandy" }),
+                []
+            );
         });
     });
 });
