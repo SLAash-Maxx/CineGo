@@ -248,16 +248,20 @@ async function checkInBookingRecord({
 }
 
 async function findBookingsByUser(userId) {
-    return Booking.find({
-        userId,
-        deletedAt: null
-    }).sort({ createdAt: -1 }).lean();
+    return populateTicketDetails(
+        Booking.find({
+            userId,
+            deletedAt: null
+        }).sort({ createdAt: -1 })
+    ).lean();
 }
 
 async function findAllBookings() {
-    return Booking.find({
-        deletedAt: null
-    }).sort({ createdAt: -1 }).lean();
+    return populateTicketDetails(
+        Booking.find({
+            deletedAt: null
+        }).sort({ createdAt: -1 })
+    ).lean();
 }
 
 async function cancelBookingAndReleaseSeats(data) {
