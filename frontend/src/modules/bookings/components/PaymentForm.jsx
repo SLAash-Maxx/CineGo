@@ -1,4 +1,5 @@
 import { useState } from "react";
+import "./PaymentForm.css";
 import { CreditCard, ShieldCheck } from "lucide-react";
 
 function PaymentForm({
@@ -6,7 +7,8 @@ function PaymentForm({
     onPay,
     onCancel,
     processing,
-    completed = false
+    completed = false,
+    cancelLabel = "Back to Checkout"
 }) {
     const [accepted, setAccepted] = useState(false);
 
@@ -88,7 +90,7 @@ function PaymentForm({
                 disabled={processing || completed}
                 onClick={onCancel}
             >
-                Back to Checkout
+                {cancelLabel}
             </button>
         </form>
     );
