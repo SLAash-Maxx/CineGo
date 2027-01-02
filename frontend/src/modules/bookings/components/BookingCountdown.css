@@ -1,0 +1,23 @@
+.booking-countdown {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.booking-countdown.normal {
+    color: #4ade80;
+}
+
+.booking-countdown.warning {
+    color: #facc15;
+}
+
+.booking-countdown.critical,
+.booking-countdown.expired {
+    color: #ef4444;
+}

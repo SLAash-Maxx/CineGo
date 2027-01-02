@@ -1,4 +1,3 @@
-
 import {
     cancelDemoBooking
 } from "../utils/bookingCancellation.js";
@@ -166,9 +165,20 @@ async function getHistoryService() {
     return historyServicePromise;
 }
 
-export async function getMyBookings() {
-    const service = await getHistoryService();
+export async function getMyBookings(options = {}) {
+    const mockEnabled =
+        import.meta.env?.DEV === true &&
+        import.meta.env?.VITE_BOOKING_MOCK === "true";
 
+    if (!mockEnabled) {
+    const { getLiveMyBookings } = await import(
+        "./liveBookingHistoryService.js"
+    );
+
+    return getLiveMyBookings(options);
+}
+
+    const service = await getHistoryService();
     return service.getMyBookings();
 }
 
@@ -179,31 +189,84 @@ export async function getBookingById(bookingId) {
 }
 
 export async function cancelBooking(bookingId) {
+    const mockEnabled =
+        import.meta.env?.DEV === true &&
+        import.meta.env?.VITE_BOOKING_MOCK === "true";
+
+    if (!mockEnabled) {
+        const { cancelLiveBooking } = await import(
+            "./liveBookingHistoryService.js"
+        );
+
+        return cancelLiveBooking(bookingId);
+    }
+
     const service = await getHistoryService();
 
     return service.cancelBooking(bookingId);
 }
 
-export async function getAdminBookings() {
+export async function getAdminBookings(options = {}) {
+    const mockEnabled =
+        import.meta.env?.DEV === true &&
+        import.meta.env?.VITE_BOOKING_MOCK === "true";
+
+    if (!mockEnabled) {
+        const { getLiveAdminBookings } =
+            await import("./liveBookingHistoryService.js");
+
+        return getLiveAdminBookings(options);
+    }
+
     const service = await getHistoryService();
 
     return service.getAdminBookings();
 }
 
 export async function confirmAdminBooking(bookingId) {
-    const service = await getHistoryService();
+    const mockEnabled =
+        import.meta.env?.DEV === true &&
+        import.meta.env?.VITE_BOOKING_MOCK === "true";
 
+    if (!mockEnabled) {
+        const { confirmLiveAdminBooking } =
+            await import("./liveBookingHistoryService.js");
+
+        return confirmLiveAdminBooking(bookingId);
+    }
+
+    const service = await getHistoryService();
     return service.confirmAdminBooking(bookingId);
 }
 
 export async function cancelAdminBooking(bookingId) {
-    const service = await getHistoryService();
+    const mockEnabled =
+        import.meta.env?.DEV === true &&
+        import.meta.env?.VITE_BOOKING_MOCK === "true";
 
+    if (!mockEnabled) {
+        const { cancelLiveAdminBooking } =
+            await import("./liveBookingHistoryService.js");
+
+        return cancelLiveAdminBooking(bookingId);
+    }
+
+    const service = await getHistoryService();
     return service.cancelAdminBooking(bookingId);
 }
 
 export async function deleteAdminBooking(bookingId) {
-    const service = await getHistoryService();
+    const mockEnabled =
+        import.meta.env?.DEV === true &&
+        import.meta.env?.VITE_BOOKING_MOCK === "true";
 
+    if (!mockEnabled) {
+        const { deleteLiveAdminBooking } =
+            await import("./liveBookingHistoryService.js");
+
+        return deleteLiveAdminBooking(bookingId);
+    }
+
+    const service = await getHistoryService();
     return service.deleteAdminBooking(bookingId);
 }

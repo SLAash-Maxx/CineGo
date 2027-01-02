@@ -4,6 +4,11 @@ const mongoose = require("mongoose");
 const Booking = require("../../models/Booking");
 const Seat = require("../../models/Seat");
 const SeatReservation = require("../../models/SeatReservation");
+require("../../models/User");
+require("../../models/Showtime");
+require("../../models/Movie");
+require("../../models/Hall");
+require("../../models/Cinema");
 
 const repository = require("../../repositories/bookingRepository");
 const {
@@ -431,6 +436,99 @@ describeDB("Booking Repository Integration Tests", function () {
             );
         });
 
+        it("should protect checked-in bookings from repository cancellation", async function () {
+
+            const booking = await createBooking([seatA, seatB]);
+
+            const confirmed = await confirmBooking(booking);
+
+            const adminUserId = new mongoose.Types.ObjectId();
+
+            await repository.checkInBookingRecord({
+                bookingId: confirmed._id,
+                adminUserId,
+                checkedInAt: new Date()
+            });
+
+            await assert.rejects(
+                () => repository.cancelBookingAndReleaseSeats({
+                    bookingId: confirmed._id,
+                    expectedStatus: "confirmed"
+                }),
+                error => error.statusCode === 409
+            );
+
+            const stored = await Booking.findById(confirmed._id);
+
+            assert.equal(stored.bookingStatus, "confirmed");
+            assert.equal(stored.paymentStatus, "paid");
+            assert.equal(stored.checkInStatus, "checked_in");
+            assert.equal(stored.deletedAt, null);
+
+            assert.equal(
+                await SeatReservation.countDocuments({
+                    bookingId: confirmed._id,
+                    status: "booked"
+                }),
+                2
+            );
+        });
+
+        it("should prevent concurrent check-in and cancellation from both succeeding", async function () {
+
+            const booking = await createBooking([seatA, seatB]);
+
+            const confirmed = await confirmBooking(booking);
+
+            const adminUserId = new mongoose.Types.ObjectId();
+
+            const results = await Promise.allSettled([
+                repository.checkInBookingRecord({
+                    bookingId: confirmed._id,
+                    adminUserId,
+                    checkedInAt: new Date()
+                }),
+
+                repository.cancelBookingAndReleaseSeats({
+                    bookingId: confirmed._id,
+                    expectedStatus: "confirmed"
+                })
+            ]);
+
+            const successful = results.filter(
+                result => result.status === "fulfilled"
+            );
+
+            const rejected = results.filter(
+                result => result.status === "rejected"
+            );
+
+            assert.equal(successful.length, 1);
+            assert.equal(rejected.length, 1);
+            assert.equal(rejected[0].reason.statusCode, 409);
+
+            const stored = await Booking.findById(confirmed._id);
+
+            const reservations = await SeatReservation.countDocuments({
+                bookingId: confirmed._id
+            });
+
+            if (results[0].status === "fulfilled") {
+
+                assert.equal(stored.checkInStatus, "checked_in");
+                assert.equal(stored.bookingStatus, "confirmed");
+                assert.equal(stored.paymentStatus, "paid");
+                assert.equal(reservations, 2);
+
+            } else {
+
+                assert.equal(stored.checkInStatus, "not_checked_in");
+                assert.equal(stored.bookingStatus, "cancelled");
+                assert.equal(stored.paymentStatus, "refunded");
+                assert.equal(reservations, 0);
+            }
+        });
+
         it("should soft delete a cancelled booking", async function () {
 
             const booking = await createBooking();
@@ -446,7 +544,6 @@ describeDB("Booking Repository Integration Tests", function () {
 
             assert.equal(activeBookings.length, 0);
         });
-
         it("should preserve soft-deleted booking records", async function () {
 
             const booking = await createBooking();

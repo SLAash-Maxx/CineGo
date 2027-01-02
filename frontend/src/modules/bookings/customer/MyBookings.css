@@ -478,3 +478,83 @@
         transition: none !important;
     }
 }
+
+.mb-status-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 6px;
+}
+
+/* Resume Booking Payment */
+
+.mb-pay-button {
+    background: #e50914;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.mb-pay-button:hover:not(:disabled) {
+    background: #c40812;
+}
+
+.mb-pay-button:disabled,
+.mb-payment-close:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.mb-payment-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: rgba(0, 0, 0, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.mb-payment-modal {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 480px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: #161922;
+    border: 1px solid #30343f;
+    border-radius: 16px;
+    padding: 24px;
+    color: #ffffff;
+}
+
+.mb-payment-modal h2 {
+    margin-bottom: 12px;
+}
+
+.mb-payment-modal .booking-countdown {
+    margin: 12px 0;
+}
+
+.mb-payment-error {
+    color: #f87171;
+    font-size: 14px;
+    margin: 12px 0;
+}
+
+.mb-payment-close {
+    width: 100%;
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid #40444f;
+    border-radius: 8px;
+    background: transparent;
+    color: #ffffff;
+    cursor: pointer;
+}
