@@ -60,10 +60,18 @@ async function run(){
  const a=await session('A'),b=await session('B');
  const url=base+'/seats/'+id;
  const seat=(p,state)=>p.locator('button.cs-seat-'+state+'[aria-label^="A1,"]');
- async function open(p){
+ async function open(p, authenticated=false){
   await p.goto(url);
-  await seat(p,'available').waitFor();
-  assert.equal(await p.locator('button.cs-seat').count(),12)
+
+  if(authenticated){
+   await p.getByRole('button',{name:/^Logout\b/i}).waitFor({timeout:20000});
+  }
+
+  // Authentication can remount the seat page while availability is loading.
+  await p.waitForFunction(()=>{
+   const chair=document.querySelector('button.cs-seat-available[aria-label^="A1,"]');
+   return document.querySelectorAll('button.cs-seat').length===12 && chair && !chair.disabled;
+  },null,{timeout:20000});
  }
  if(mode==='responsive'){
   return require('./responsive.cjs')({a,b,open,seat,login,base,log,out});
@@ -89,8 +97,7 @@ async function run(){
   const token=res.data?.token||res.token||res.data?.accessToken;
   assert.ok(token,'No login token');
   await p.evaluate(t=>localStorage.setItem('cinego_token',t),token);
-  await open(p);
-  await p.waitForTimeout(600);
+  await open(p,true);
  }
  await login(a,'a');await login(b,'b');
  log('PASS registered and logged in via API');
