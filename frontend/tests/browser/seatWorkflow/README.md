@@ -28,7 +28,17 @@ are made. The frontend is bound to 127.0.0.1:18080. Avoid concurrent runs.
   availability in another browser context.
 - `cancellation` runs payment first, then checks cancellation by API, refund
   state, release, reclaim and repeat cancellation. It does not test cancellation UI.
-- `all` runs expiry and cancellation in separate stacks, including payment once.
+- `responsive` checks customer and admin document widths at 390 and 1366 px,
+  unique customer seat labels, Space/Enter activation after programmatic focus,
+  and admin hall loading. The fixture promotes a temporary user before login.
+  Review screenshots for clipping inside panels. Run this check alone with
+  `node frontend/tests/browser/seatWorkflow/run.cjs responsive`.
+- `hold-refresh` checks the private active-hold endpoint, the original countdown
+  and reservation after reload, owner-only controls, natural five-minute expiry,
+  and another customer reclaiming and releasing that seat. Allow 5-7 minutes.
+  It does not alter reservation timestamps.
+- `all` runs expiry, cancellation, responsive and hold-refresh in separate stacks,
+  including payment once.
 
 Registration and login use the API. Seat selection and checkout use Chromium.
 Set SEAT_HEADED=1 to display the browser. SEAT_EVIDENCE_DIR defaults to the OS

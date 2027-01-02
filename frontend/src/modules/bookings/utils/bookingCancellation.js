@@ -2,6 +2,9 @@ export function canCancelBooking(
     booking,
     now = Date.now()
 ) {
+    if (booking?.checkInStatus === "checked_in") {
+        return false;
+    }
     if (!booking) {
         return false;
     }

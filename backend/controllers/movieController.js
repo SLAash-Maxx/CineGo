@@ -200,7 +200,7 @@ const getMovies = async (req, res) => {
             message: "Movies fetched successfully",
             data: movies
         });
-    } catch (error) {
+    } catch  {
         return res.status(500).json({
             success: false,
             message: "Failed to fetch movies",
@@ -236,7 +236,7 @@ const getMovieById = async (req, res) => {
             message: "Movie fetched successfully",
             data: movie
         });
-    } catch (error) {
+    } catch  {
         return res.status(500).json({
             success: false,
             message: "Failed to fetch movie",
@@ -399,7 +399,7 @@ const deleteMovie = async (req, res) => {
             message,
             data: movie
         });
-    } catch (error) {
+    } catch  {
         return res.status(500).json({
             success: false,
             message: "Failed to deactivate movie",

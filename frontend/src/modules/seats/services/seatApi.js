@@ -15,6 +15,14 @@ export async function fetchSeatAvailability(
     return response.data;
 }
 
+export async function fetchActiveSeatHold(showtimeId, signal) {
+    const response = await api.get(
+        `/api/seats/hold/${encodeURIComponent(showtimeId)}`,
+        { signal, timeout: 10000 }
+    );
+    return response.data;
+}
+
 export async function holdSeats(showtimeId, seatIds) {
     const response = await api.post(
         "/api/seats/hold",

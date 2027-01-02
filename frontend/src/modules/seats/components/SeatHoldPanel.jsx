@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 
 import {
+    fetchActiveSeatHold,
     holdSeats,
     releaseSeats
 } from "../services/seatApi";
@@ -23,6 +24,7 @@ import { getSeatExpiryFeedback } from "../utils/seatExpiryFeedback.js";
 import "./SeatHoldPanel.css";
 
 function SeatHoldPanel({
+    recoverHold = false,
     showtimeId,
     selectedIds,
     disabled = false,
@@ -43,6 +45,10 @@ function SeatHoldPanel({
 
     const [message, setMessage] =
         useState("");
+
+    const [recovering, setRecovering] = useState(recoverHold);
+    const [recoveryFailed, setRecoveryFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
 
     const requestLock = useRef(false);
 
@@ -120,6 +126,36 @@ function SeatHoldPanel({
             );
         };
     }, [hold, onHoldChange, onRefresh]);
+
+    useEffect(() => {
+        if (!recoverHold) return;
+        const controller = new AbortController();
+        const { signal } = controller;
+
+        async function restore() {
+            try {
+                const result = await fetchActiveSeatHold(showtimeId, signal);
+                if (signal.aborted) return;
+                if (result?.success === true && result.data === null) return;
+
+                const restored = validateHoldResponse(
+                    result, showtimeId, result?.data?.seatIds
+                );
+                expiryHandled.current = false;
+                setRemaining(getRemainingSeconds(restored.expiresAt));
+                setHold(restored);
+                onHoldChange(restored);
+                onRefresh();
+            } catch {
+                if (!signal.aborted) setRecoveryFailed(true);
+            } finally {
+                if (!signal.aborted) setRecovering(false);
+            }
+        }
+
+        restore();
+        return () => controller.abort();
+    }, [recoverHold, showtimeId, attempt, onHoldChange, onRefresh]);
 
     async function handleHold() {
         if (
@@ -308,6 +344,19 @@ function SeatHoldPanel({
             className="seat-hold-panel"
             aria-label="Seat reservation"
         >
+            {recovering && <p role="status">Checking your reservation...</p>}
+            {recoveryFailed && (
+                <div role="alert" className="seat-hold-error">
+                    Unable to check your reservation.
+                    <button type="button" onClick={() => {
+                        setRecoveryFailed(false);
+                        setRecovering(true);
+                        setAttempt(value => value + 1);
+                    }}>
+                        Retry
+                    </button>
+                </div>
+            )}
             {error && (
                 <div
                     className="seat-hold-error"
@@ -390,6 +439,7 @@ function SeatHoldPanel({
                     disabled={
                         disabled ||
                         busy ||
+                        recovering || recoveryFailed ||
                         selectedIds.length === 0
                     }
                     onClick={handleHold}
