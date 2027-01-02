@@ -111,6 +111,11 @@
     border-color: var(--primary);
 }
 
+.cg-select:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+}
+
 .cg-filter-buttons {
     display: flex;
     gap: 10px;
@@ -178,11 +183,36 @@
     display: flex;
     gap: 8px;
     align-items: center;
+    flex-wrap: wrap;
 }
 
 .cg-row-action-btn {
     padding: 6px 12px;
     font-size: 13px;
+}
+
+@media (max-width: 640px) {
+    .cg-admin-cinemas-header h1 {
+        font-size: 1.4rem;
+    }
+
+    .cg-admin-cinemas-actions {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .cg-admin-cinemas-actions .cg-button {
+        flex: 1 1 140px;
+    }
+
+    .cg-filter-buttons {
+        flex-wrap: wrap;
+        width: 100%;
+    }
+
+    .cg-filter-buttons .cg-button {
+        flex: 1 1 120px;
+    }
 }
 
 .cg-cinema-loading {

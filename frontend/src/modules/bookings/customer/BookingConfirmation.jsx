@@ -16,11 +16,10 @@ function BookingConfirmation() {
     let validConfirmation = false;
 
     try {
-        if (demoEnabled && confirmation) {
+        if (demoEnabled && confirmation && confirmation.simulated === true) {
             validateCheckoutData(confirmation);
 
             validConfirmation =
-                confirmation.simulated === true &&
                 confirmation.bookingStatus === "confirmed" &&
                 confirmation.paymentStatus === "paid" &&
                 confirmation.currency === "LKR" &&
@@ -33,10 +32,34 @@ function BookingConfirmation() {
                     confirmation.ticketPrice,
                     confirmation.selectedSeats.length
                 );
+        } else if (confirmation && confirmation.simulated === false) {
+            validateCheckoutData(confirmation);
+
+            validConfirmation =
+                confirmation.bookingStatus === "confirmed" &&
+                confirmation.paymentStatus === "paid" &&
+                confirmation.currency === "LKR" &&
+                typeof confirmation.bookingId === "string" &&
+                /^[a-f0-9]{24}$/i.test(confirmation.bookingId) &&
+                typeof confirmation.bookingReference === "string" &&
+                confirmation.bookingReference.trim().length > 0 &&
+                typeof confirmation.qrToken === "string" &&
+                confirmation.qrToken.trim().length > 0 &&
+                Number.isFinite(confirmation.totalAmount) &&
+                confirmation.totalAmount >= 0;
         }
     } catch {
         validConfirmation = false;
     }
+
+    const ticketConfirmation = validConfirmation
+        ? {
+            ...confirmation,
+            qrToken: confirmation.qrToken || null,
+            checkInStatus: confirmation.checkInStatus || "not_checked_in",
+            checkedInAt: confirmation.checkedInAt || null
+        }
+        : null;
 
     if (!validConfirmation) {
         return (
@@ -70,13 +93,18 @@ function BookingConfirmation() {
                     <CheckCircle size={48} />
                 </div>
 
-                <span>DEMO BOOKING COMPLETED</span>
+                <span>
+                    {confirmation.simulated
+                        ? "DEMO BOOKING COMPLETED"
+                        : "BOOKING CONFIRMED"}
+                </span>
 
                 <h1>Booking Successful!</h1>
 
                 <p>
-                    Your simulated payment was successful.
-                    Your demo digital ticket is ready.
+                    {confirmation.simulated
+                        ? "Your simulated payment was successful. Your demo digital ticket is ready."
+                        : "Your booking is confirmed and your digital ticket is ready. No real payment was charged."}
                 </p>
             </header>
 
@@ -89,7 +117,7 @@ function BookingConfirmation() {
                 </span>
             </div>
 
-            <DigitalTicket confirmation={confirmation} />
+            <DigitalTicket confirmation={ticketConfirmation} />
 
             <div className="bk-confirmation-actions">
                 <Link

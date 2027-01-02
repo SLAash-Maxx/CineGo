@@ -5,6 +5,9 @@ function BookingSummary({
     seatCount,
     totalAmount,
     paymentDisabled = true,
+    processing = false,
+    buttonLabel = "Continue to Payment",
+    disabledMessage = "Payment will be available after checkout integration.",
     onContinue
 }) {
     const formatCurrency = (amount) =>
@@ -39,17 +42,16 @@ function BookingSummary({
             <button
                 className="bk-payment-button"
                 type="button"
-                disabled={paymentDisabled}
+                disabled={paymentDisabled || processing}
                 onClick={onContinue}
             >
                 <CreditCard size={20} />
-                Continue to Payment
+                {processing ? "Creating Booking..." : buttonLabel}
             </button>
 
-            {paymentDisabled && (
+            {paymentDisabled && disabledMessage && (
                 <p className="bk-note">
-                    Payment will be available after
-                    checkout integration.
+                    {disabledMessage}
                 </p>
             )}
         </aside>

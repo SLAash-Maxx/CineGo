@@ -41,9 +41,15 @@
     border-color: var(--primary);
 }
 
+.cg-cinema-form-select:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+}
+
 .cg-cinema-form-actions {
     display: flex;
     justify-content: flex-end;
     gap: 10px;
     margin-top: 8px;
+    flex-wrap: wrap;
 }

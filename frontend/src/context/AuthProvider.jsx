@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "../services/api";
-import { syncSocketAuthentication } from "../services/socket";
+import socket, { syncSocketAuthentication } from "../services/socket";
+import { watchSessionExpiry } from "../services/watchSessionExpiry";
 import { fetchMe } from "../modules/users/services/authService";
 import { AuthContext } from "./authContext";
 
@@ -42,6 +43,7 @@ function AuthProvider({ children }) {
         saveToken(null);
         applyToken(null);
         syncSocketAuthentication(null);
+        setLoading(false);
         setToken(null);
         setUser(null);
     }, []);
@@ -58,6 +60,10 @@ function AuthProvider({ children }) {
     useEffect(() => {
         syncSocketAuthentication(token);
     }, [token]);
+
+    useEffect(() => {
+        return watchSessionExpiry(socket, token, logout);
+    }, [token, logout]);
 
     const updateUser = useCallback((newUser) => setUser(newUser), []);
 

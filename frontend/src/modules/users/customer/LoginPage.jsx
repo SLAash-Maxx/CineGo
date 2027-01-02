@@ -37,7 +37,7 @@ function LoginPage() {
             login(token, user);
             // Return to the page the user was trying to open, else go home
             const destination = location.state?.from || (user.role === "admin" ? "/admin" : "/");
-            navigate(destination, { replace: true });
+            navigate(destination, { replace: true, state: location.state?.fromState });
         } catch (error) {
             const status = error.response?.status;
             if (status === 401) setServerMessage("Invalid email or password");

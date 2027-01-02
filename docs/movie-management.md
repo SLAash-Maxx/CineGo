@@ -47,9 +47,9 @@ Base path: `/api/movies`
 ## 4. Frontend Implementation
 
 ### Service & Utility Layer
-- `frontend/src/modules/movies/services/movieApiClient.js` — Injectable API service factory (`createMovieService`), auth token header resolver (`token`, `cinego_token`, `authToken` priority), query sanitizer (`buildMovieQueryParams`), URL ID encoding, and `AbortSignal` forwarding.
-- `frontend/src/modules/movies/services/movieService.js` — Wires `createMovieService` with the shared Axios instance (`src/services/api.js`).
-- `frontend/src/modules/movies/utils/movieUtils.js` — Shared form parsing/validation, `formatDuration` (`2h 18m`), `Asia/Colombo` date formatting, title initials fallback, HTTP/YouTube URL validation & embed builder, catalog filtering/sorting, and related movie ranking.
+- `frontend/src/modules/movies/services/movieApiClient.js` - Injectable API service factory (`createMovieService`), auth token header resolver (`token`, `cinego_token`, `authToken` priority), query sanitizer (`buildMovieQueryParams`), URL ID encoding, and `AbortSignal` forwarding.
+- `frontend/src/modules/movies/services/movieService.js` - Wires `createMovieService` with the shared Axios instance (`src/services/api.js`).
+- `frontend/src/modules/movies/utils/movieUtils.js` - Shared form parsing/validation, `formatDuration` (`2h 18m`), `Asia/Colombo` date formatting, title initials fallback, HTTP/YouTube URL validation & embed builder, catalog filtering/sorting, and related movie ranking.
 
 ### Admin Module (`/admin/movies`)
 - `frontend/src/modules/movies/admin/AdminMoviesPage.jsx`
@@ -62,7 +62,7 @@ Base path: `/api/movies`
 
 ### Customer Module (`/movies` & `/movies/:id`)
 - `frontend/src/modules/movies/customer/CustomerMoviesPage.jsx`
-  - Dark cinema catalog grid with `DISCOVER` header, segmented status tabs (`All Movies`, `Now Showing`, `Coming Soon`), search, genre/language filters, removable active filter chips, sorting (Newest Releases, Title A–Z/Z–A, Duration), shimmer skeleton cards, and clear empty/error states.
+  - Dark cinema catalog grid with `DISCOVER` header, segmented status tabs (`All Movies`, `Now Showing`, `Coming Soon`), search, genre/language filters, removable active filter chips, sorting (Newest Releases, Title A-Z/Z-A, Duration), shimmer skeleton cards, and clear empty/error states.
   - Syncs active filters and sort selection with URL search parameters (`useSearchParams`) for shareable links and browser back navigation.
   - Direct links to `/movies/:id` and `/showtimes?movieId=<id>`.
 - `frontend/src/modules/movies/customer/MovieDetailsPage.jsx`
@@ -72,18 +72,19 @@ Base path: `/api/movies`
 
 ## 5. Automated Testing & Verification
 
-### Backend Tests
-- **Unit Tests:** `backend/tests/unit/movieValidation.test.js` — Validates movie payload rules, field bounds, genres, durations, and URL constraints.
-- **Integration Tests:** `backend/tests/integration/movieApi.test.js` (14 test cases)
+### Backend Tests (27 tests via Mocha)
+- **Unit Tests:** `backend/tests/unit/movieValidation.test.js` (8 test cases) - Validates movie payload rules, case-insensitive genre deduplication, partial updates, field bounds, boolean/invalid date & duration rejection, non-string URL rejection, and Mongoose schema constraints.
+- **Integration Tests:** `backend/tests/integration/movieApi.test.js` (19 test cases)
   - Public listing with `search`, `genre`, and `status` filters.
   - Detail lookup (`200`, `400` invalid ObjectId, `404` missing record).
   - Admin role protection (`401` unauthenticated, `403` customer role) across `POST`, `PUT`, and `DELETE`.
   - Input validation rejection (`400`) on invalid create/update payloads and invalid IDs.
   - Successful movie creation (`201`), update (`200`), and safe soft-deactivation (`200`, `status: "inactive"`).
+  - Edge-case hardening: default inactive exclusion vs `includeInactive=true`, invalid status filter rejection, escaped regex search, repeated query param safety, expired/tampered JWT rejection, empty update rejection, and idempotent deactivation.
 
 ### Frontend Unit Tests (27 tests via `node --test`)
-- `frontend/src/modules/movies/utils/movieUtils.test.js` (16 tests) — Covers genre parsing, date/duration formatting, form validation, URL & YouTube embed parsing, catalog filtering/sorting, and related movie ranking.
-- `frontend/src/modules/movies/services/movieApiClient.test.js` (11 tests) — Covers auth header resolution, query parameter sanitization, URL encoding, `AbortSignal` forwarding, CRUD payloads, response fallbacks, and error propagation.
+- `frontend/src/modules/movies/utils/movieUtils.test.js` (16 tests) - Covers genre parsing, date/duration formatting, form validation, URL & YouTube embed parsing, catalog filtering/sorting, and related movie ranking.
+- `frontend/src/modules/movies/services/movieApiClient.test.js` (11 tests) - Covers auth header resolution, query parameter sanitization, URL encoding, `AbortSignal` forwarding, CRUD payloads, response fallbacks, and error propagation.
 
 ### Code Quality
 - `oxlint`: 0 errors and 0 warnings across `frontend/src/modules/movies/`.

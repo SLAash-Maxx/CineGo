@@ -1,37 +1,24 @@
-const crypto = require("crypto");
 const request = require("supertest");
+const jwt = require("jsonwebtoken");
 const app = require("../../app");
 const Movie = require("../../models/Movie");
+const User = require("../../models/User");
 
-const base64UrlEncode = (value) =>
-    Buffer.from(JSON.stringify(value))
-        .toString("base64")
-        .replace(/=/g, "")
-        .replace(/\+/g, "-")
-        .replace(/\//g, "_");
+const ADMIN_ID = "675f00000000000000000001";
+const CUSTOMER_ID = "675f00000000000000000002";
 
-const createTestToken = (payload) => {
-    const secret = process.env.JWT_SECRET || "cinego-dev-secret";
-    const header = base64UrlEncode({ alg: "HS256", typ: "JWT" });
-    const body = base64UrlEncode({
-        ...payload,
-        exp: Math.floor(Date.now() / 1000) + 3600
-    });
-    const signature = crypto
-        .createHmac("sha256", secret)
-        .update(`${header}.${body}`)
-        .digest("base64")
-        .replace(/=/g, "")
-        .replace(/\+/g, "-")
-        .replace(/\//g, "_");
-    return `${header}.${body}.${signature}`;
+const accounts = {
+    [ADMIN_ID]: { id: ADMIN_ID, role: "admin", status: "active" },
+    [CUSTOMER_ID]: { id: CUSTOMER_ID, role: "customer", status: "active" }
 };
 
 describe("Movie API Tests", () => {
     let expect;
+    let adminToken;
+    let customerToken;
+    let expiredAdminToken;
     const originals = {};
-    const adminToken = createTestToken({ id: "675f00000000000000000001", role: "admin" });
-    const customerToken = createTestToken({ id: "675f00000000000000000002", role: "customer" });
+    const originalSecret = process.env.JWT_SECRET;
 
     before(async () => {
         ({ expect } = await import("chai"));
@@ -39,6 +26,21 @@ describe("Movie API Tests", () => {
         originals.findById = Movie.findById;
         originals.create = Movie.create;
         originals.findByIdAndUpdate = Movie.findByIdAndUpdate;
+        originals.findUser = User.findById;
+
+        process.env.JWT_SECRET = "test-only-secret";
+        User.findById = async (id) => accounts[id] || null;
+
+        const sign = (sub, options) => jwt.sign({ sub }, process.env.JWT_SECRET, options);
+        adminToken = sign(ADMIN_ID);
+        customerToken = sign(CUSTOMER_ID);
+        expiredAdminToken = sign(ADMIN_ID, { expiresIn: -60 });
+    });
+
+    after(() => {
+        User.findById = originals.findUser;
+        if (originalSecret === undefined) delete process.env.JWT_SECRET;
+        else process.env.JWT_SECRET = originalSecret;
     });
 
     afterEach(() => {
@@ -76,6 +78,56 @@ describe("Movie API Tests", () => {
         expect(res.body.data).to.have.lengthOf(1);
         expect(capturedFilter.status).to.equal("now_showing");
         expect(capturedFilter).to.have.property("$or");
+    });
+
+    it("excludes inactive movies by default and includes them when includeInactive=true", async () => {
+        const capturedFilters = [];
+        Movie.find = (filter) => {
+            capturedFilters.push(filter);
+            return { sort: async () => [] };
+        };
+
+        const defaultRes = await request(app).get("/api/movies");
+        expect(defaultRes.status).to.equal(200);
+        expect(capturedFilters[0].status).to.deep.equal({ $ne: "inactive" });
+
+        const includeRes = await request(app).get("/api/movies?includeInactive=true");
+        expect(includeRes.status).to.equal(200);
+        expect(capturedFilters[1]).to.not.have.property("status");
+    });
+
+    it("returns 400 for invalid status filter query parameter", async () => {
+        const invalidRes = await request(app).get("/api/movies?status=archived");
+        expect(invalidRes.status).to.equal(400);
+        expect(invalidRes.body.success).to.equal(false);
+
+        const arrayStatusRes = await request(app).get(
+            "/api/movies?status=now_showing&status=coming_soon"
+        );
+        expect(arrayStatusRes.status).to.equal(400);
+        expect(arrayStatusRes.body.success).to.equal(false);
+    });
+
+    it("escapes special regex characters in search and ignores repeated array params safely", async () => {
+        let capturedFilter = null;
+        Movie.find = (filter) => {
+            capturedFilter = filter;
+            return { sort: async () => [] };
+        };
+
+        const regexRes = await request(app)
+            .get("/api/movies")
+            .query({ search: "C++ (2026).*" });
+
+        expect(regexRes.status).to.equal(200);
+        expect(capturedFilter.$or[0].title.test("C++ (2026).*")).to.equal(true);
+        expect(capturedFilter.$or[0].title.test("Cxx (2026)ab")).to.equal(false);
+
+        const repeatedRes = await request(app).get(
+            "/api/movies?search=Colombo&search=Kandy&genre=Action&genre=Drama"
+        );
+        expect(repeatedRes.status).to.equal(200);
+        expect(repeatedRes.body.success).to.equal(true);
     });
 
     it("returns movie details for a valid movie ID", async () => {
@@ -127,6 +179,21 @@ describe("Movie API Tests", () => {
         expect(customerRes.status).to.equal(403);
     });
 
+    it("rejects expired or tampered admin tokens with 401", async () => {
+        const expiredRes = await request(app)
+            .post("/api/movies")
+            .set("Authorization", `Bearer ${expiredAdminToken}`)
+            .send({ title: "Expired Token Attempt" });
+        expect(expiredRes.status).to.equal(401);
+
+        const tamperedToken = `${adminToken.slice(0, -4)}AAAA`;
+        const tamperedRes = await request(app)
+            .post("/api/movies")
+            .set("Authorization", `Bearer ${tamperedToken}`)
+            .send({ title: "Tampered Token Attempt" });
+        expect(tamperedRes.status).to.equal(401);
+    });
+
     it("returns 400 when creating a movie with missing or invalid fields", async () => {
         const res = await request(app)
             .post("/api/movies")
@@ -141,11 +208,15 @@ describe("Movie API Tests", () => {
         expect(res.body.success).to.equal(false);
     });
 
-    it("allows admin to create a valid movie", async () => {
-        Movie.create = async (data) => ({
-            _id: "675f10000000000000000102",
-            ...data
-        });
+    it("allows admin to create a valid movie and deduplicates genres", async () => {
+        let createdPayload = null;
+        Movie.create = async (data) => {
+            createdPayload = data;
+            return {
+                _id: "675f10000000000000000102",
+                ...data
+            };
+        };
 
         const res = await request(app)
             .post("/api/movies")
@@ -153,7 +224,7 @@ describe("Movie API Tests", () => {
             .send({
                 title: "Kandy Horizon",
                 description: "Historical drama set in the hill country.",
-                genre: ["Drama", "History"],
+                genre: ["Drama", "drama", "History"],
                 duration: 142,
                 language: "Sinhala",
                 releaseDate: "2027-01-15",
@@ -165,6 +236,7 @@ describe("Movie API Tests", () => {
         expect(res.status).to.equal(201);
         expect(res.body.success).to.equal(true);
         expect(res.body.data.title).to.equal("Kandy Horizon");
+        expect(createdPayload.genre).to.deep.equal(["Drama", "History"]);
     });
 
     it("blocks unauthorized users from updating or deactivating a movie", async () => {
@@ -206,16 +278,24 @@ describe("Movie API Tests", () => {
         expect(deleteRes.body.success).to.equal(false);
     });
 
-    it("returns 400 when updating a movie with invalid payload", async () => {
+    it("returns 400 when updating a movie with invalid or empty payload", async () => {
         const movieId = "675f10000000000000000101";
 
-        const res = await request(app)
+        const invalidRes = await request(app)
             .put(`/api/movies/${movieId}`)
             .set("Authorization", `Bearer ${adminToken}`)
             .send({ duration: -5, status: "unknown_status" });
 
-        expect(res.status).to.equal(400);
-        expect(res.body.success).to.equal(false);
+        expect(invalidRes.status).to.equal(400);
+        expect(invalidRes.body.success).to.equal(false);
+
+        const emptyRes = await request(app)
+            .put(`/api/movies/${movieId}`)
+            .set("Authorization", `Bearer ${adminToken}`)
+            .send({});
+
+        expect(emptyRes.status).to.equal(400);
+        expect(emptyRes.body.success).to.equal(false);
     });
 
     it("allows admin to update an existing movie", async () => {
@@ -270,6 +350,31 @@ describe("Movie API Tests", () => {
         expect(res.status).to.equal(200);
         expect(res.body.success).to.equal(true);
         expect(res.body.data.status).to.equal("inactive");
+    });
+
+    it("handles deactivating an already inactive movie idempotently", async () => {
+        const movieId = "675f10000000000000000101";
+        let saveCalled = false;
+        const movieDoc = {
+            _id: movieId,
+            title: "Colombo Nights",
+            status: "inactive",
+            save: async function () {
+                saveCalled = true;
+                return this;
+            }
+        };
+
+        Movie.findById = async () => movieDoc;
+
+        const res = await request(app)
+            .delete(`/api/movies/${movieId}`)
+            .set("Authorization", `Bearer ${adminToken}`);
+
+        expect(res.status).to.equal(200);
+        expect(res.body.success).to.equal(true);
+        expect(res.body.message).to.equal("Movie is already inactive");
+        expect(saveCalled).to.equal(false);
     });
 
     it("returns 404 when deactivating a non-existent movie", async () => {
