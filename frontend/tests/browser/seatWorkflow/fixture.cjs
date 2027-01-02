@@ -24,7 +24,7 @@ async function wait(label,fn){
 }
 async function run(){
  const mode=process.argv[2];
- assert.ok(['payment','expiry','cancellation'].includes(mode),'Use run.cjs');
+ assert.ok(['payment','expiry','cancellation','responsive'].includes(mode),'Use run.cjs');
  log('Evidence',out);
  docker('network','create',prefix);network=true;
  const mongo=start('mongodb','mongo:8.0','mongod','--replSet','rs0','--bind_ip_all');
@@ -65,6 +65,9 @@ async function run(){
   await seat(p,'available').waitFor();
   assert.equal(await p.locator('button.cs-seat').count(),12)
  }
+ if(mode==='responsive'){
+  return require('./responsive.cjs')({a,b,open,seat,login,base,log,out});
+ }
  await Promise.all([open(a),open(b)]);
  await seat(a,'available').click();await seat(a,'selected').waitFor();
  await seat(b,'available').waitFor();await seat(a,'selected').click();
@@ -78,6 +81,10 @@ async function run(){
    return r.json()
   };
   await post('register',{name:'Customer '+name,email,password});
+  if(mode==='responsive' && name==='admin'){
+   // Promote only the account created inside this disposable database.
+   assert.equal(query("db.users.updateOne({email:'day20admin@example.com',role:'customer'},{$set:{role:'admin'}}).modifiedCount"),'1');
+  }
   const res=await post('login',{email,password});
   const token=res.data?.token||res.token||res.data?.accessToken;
   assert.ok(token,'No login token');
