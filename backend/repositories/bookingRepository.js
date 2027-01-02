@@ -274,7 +274,8 @@ async function cancelBookingAndReleaseSeats(data) {
             const booking = await Booking.findOne({
                 _id: data.bookingId,
                 bookingStatus: data.expectedStatus,
-                deletedAt: null
+                deletedAt: null,
+                checkInStatus: { $ne: "checked_in" }
             }).session(session);
 
             if (!booking) {

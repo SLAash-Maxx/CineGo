@@ -149,3 +149,32 @@ test("rejects cancellation of expired booking", () => {
         /This booking cannot be cancelled/
     );
 });
+
+test("rejects cancellation of checked-in customer booking", () => {
+    const booking = createBooking({
+        simulated: false,
+        checkInStatus: "checked_in"
+    });
+
+    assert.equal(canCancelBooking(booking, now), false);
+});
+
+test("allows cancellation of live booking not checked in", () => {
+    const booking = createBooking({
+        simulated: false,
+        checkInStatus: "not_checked_in"
+    });
+
+    assert.equal(canCancelBooking(booking, now), true);
+});
+
+test("rejects demo cancellation after check-in", () => {
+    const booking = createBooking({
+        checkInStatus: "checked_in"
+    });
+
+    assert.throws(
+        () => cancelDemoBooking(booking, now),
+        /This booking cannot be cancelled/
+    );
+});
