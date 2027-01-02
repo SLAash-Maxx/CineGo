@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Button from "../../../components/ui/Button";
+import MoviePoster from "../components/MoviePoster";
 import { getMovieById, getMovies } from "../services/movieService";
 import {
     formatDuration,
     formatReleaseDate,
-    getTitleInitials,
     getYouTubeEmbedUrl,
     isValidHttpUrl,
     MOVIE_STATUS_LABELS,
@@ -42,25 +42,15 @@ function MovieDetailsSkeleton() {
 }
 
 function RelatedMovieCard({ movie }) {
-    const [failedUrl, setFailedUrl] = useState("");
-    const posterFailed = Boolean(movie.posterUrl && failedUrl === movie.posterUrl);
-
     return (
         <Link to={`/movies/${movie._id}`} className="related-movie-card">
             <div className="related-movie-poster-wrap">
-                {movie.posterUrl && !posterFailed ? (
-                    <img
-                        src={movie.posterUrl}
-                        alt={movie.title}
-                        className="related-movie-poster"
-                        loading="lazy"
-                        onError={() => setFailedUrl(movie.posterUrl)}
-                    />
-                ) : (
-                    <div className="related-movie-poster-fallback">
-                        <span>{getTitleInitials(movie.title)}</span>
-                    </div>
-                )}
+                <MoviePoster
+                    src={movie.posterUrl}
+                    title={movie.title}
+                    imgClassName="related-movie-poster"
+                    fallbackClassName="related-movie-poster-fallback"
+                />
             </div>
             <div className="related-movie-body">
                 <h3 className="related-movie-title">{movie.title}</h3>
@@ -243,21 +233,16 @@ function MovieDetailsPage() {
                             )}
 
                             <div className="movie-details-poster-wrap">
-                                {movie.posterUrl && !posterFailed ? (
-                                    <img
-                                        src={movie.posterUrl}
-                                        alt={movie.title}
-                                        className="movie-details-poster"
-                                        onError={() => setFailedPosterUrl(movie.posterUrl)}
-                                    />
-                                ) : (
-                                    <div className="movie-details-poster-fallback">
-                                        <span className="movie-details-poster-initials">
-                                            {getTitleInitials(movie.title)}
-                                        </span>
-                                        <span>No Poster Available</span>
-                                    </div>
-                                )}
+                                <MoviePoster
+                                    src={movie.posterUrl}
+                                    title={movie.title}
+                                    imgClassName="movie-details-poster"
+                                    fallbackClassName="movie-details-poster-fallback"
+                                    initialsClassName="movie-details-poster-initials"
+                                    fallbackText="No Poster Available"
+                                    loading="eager"
+                                    onImageError={setFailedPosterUrl}
+                                />
                             </div>
 
                             <div className="movie-details-info">

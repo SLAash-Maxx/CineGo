@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Button from "../../../components/ui/Button";
 import Input from "../../../components/ui/Input";
+import MoviePoster from "../components/MoviePoster";
 import { getMovies } from "../services/movieService";
 import {
     CUSTOMER_SORT_OPTIONS,
@@ -11,7 +12,6 @@ import {
     filterAndSortMovies,
     formatDuration,
     formatReleaseDate,
-    getTitleInitials,
     MOVIE_STATUS_LABELS
 } from "../utils/movieUtils";
 import "./CustomerMoviesPage.css";
@@ -50,8 +50,6 @@ function MovieCatalogSkeleton() {
 }
 
 function MoviePosterCard({ movie }) {
-    const [failedUrl, setFailedUrl] = useState("");
-    const posterFailed = Boolean(movie.posterUrl && failedUrl === movie.posterUrl);
     const releaseText = formatReleaseDate(movie.releaseDate, {
         month: "short",
         fallback: ""
@@ -63,22 +61,14 @@ function MoviePosterCard({ movie }) {
         <article className="movie-card">
             <div className="movie-card-poster-wrap">
                 <Link to={detailsPath} className="movie-card-poster-link">
-                    {movie.posterUrl && !posterFailed ? (
-                        <img
-                            src={movie.posterUrl}
-                            alt={movie.title}
-                            className="movie-card-poster"
-                            loading="lazy"
-                            onError={() => setFailedUrl(movie.posterUrl)}
-                        />
-                    ) : (
-                        <div className="movie-card-poster-fallback">
-                            <span className="movie-card-poster-initials">
-                                {getTitleInitials(movie.title)}
-                            </span>
-                            <span>No Poster Available</span>
-                        </div>
-                    )}
+                    <MoviePoster
+                        src={movie.posterUrl}
+                        title={movie.title}
+                        imgClassName="movie-card-poster"
+                        fallbackClassName="movie-card-poster-fallback"
+                        initialsClassName="movie-card-poster-initials"
+                        fallbackText="No Poster Available"
+                    />
                 </Link>
 
                 {MOVIE_STATUS_LABELS[movie.status] && (
