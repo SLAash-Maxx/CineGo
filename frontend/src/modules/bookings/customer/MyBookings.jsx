@@ -798,10 +798,10 @@ function MyBookings() {
                                     ? "Verifying Payment..."
                                     : "Verify Payment"}
                             </button>
-                        ) : canResumeBookingPayment(
-                            paymentBooking,
-                            bookingNow
-                        ) ? (
+                            ) : (paying || canResumeBookingPayment(
+                                paymentBooking,
+                                bookingNow
+                            )) ? (
                             <PaymentForm
                                 totalAmount={paymentBooking.totalAmount}
                                 processing={paying}
@@ -821,8 +821,9 @@ function MyBookings() {
                         )}
 
                         {!paying &&
-                            !paymentOutcomeUnknown &&
-                            !canResumeBookingPayment(paymentBooking, bookingNow) && (
+                            !recoveringPayment &&
+                            (paymentOutcomeUnknown ||
+                                !canResumeBookingPayment(paymentBooking, bookingNow)) && (
                                 <button
                                     type="button"
                                     className="mb-payment-close"
