@@ -1,6 +1,18 @@
 const mongoose = require("mongoose");
 
-const isObjectId = (value) => mongoose.Types.ObjectId.isValid(value);
+const OBJECT_ID_HEX_PATTERN = /^[0-9a-fA-F]{24}$/;
+
+const isObjectId = (value) => {
+    if (value instanceof mongoose.Types.ObjectId) return true;
+    return typeof value === "string" && OBJECT_ID_HEX_PATTERN.test(value) && mongoose.Types.ObjectId.isValid(value);
+};
+
+function isPositiveNumber(value) {
+    if (typeof value === "boolean" || value === null || value === "") return false;
+    if (typeof value === "string" && value.trim() === "") return false;
+    const num = Number(value);
+    return Number.isFinite(num) && num > 0;
+}
 
 const VALID_STATUSES = ["scheduled", "cancelled", "completed"];
 const VALID_SORT_FIELDS = {
@@ -69,8 +81,7 @@ function validateShowtimePayload(payload, { partial = false } = {}) {
         errors.push("endTime must be later than startTime.");
     }
 
-    if (payload.ticketPrice !== undefined &&
-        (!Number.isFinite(Number(payload.ticketPrice)) || Number(payload.ticketPrice) <= 0)) {
+    if (payload.ticketPrice !== undefined && !isPositiveNumber(payload.ticketPrice)) {
         errors.push("ticketPrice must be a positive number.");
     }
 
@@ -113,7 +124,7 @@ function validateBulkShowtimePayload(payload) {
 
     if (payload.ticketPrice === undefined || payload.ticketPrice === "") {
         errors.push("ticketPrice is required.");
-    } else if (!Number.isFinite(Number(payload.ticketPrice)) || Number(payload.ticketPrice) <= 0) {
+    } else if (!isPositiveNumber(payload.ticketPrice)) {
         errors.push("ticketPrice must be a positive number.");
     }
 

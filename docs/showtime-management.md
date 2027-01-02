@@ -68,9 +68,10 @@ Dates sent to the API must be ISO-8601 timestamps. The database stores UTC. The 
 
 - Movie must exist and not be inactive.
 - Hall must exist and be active; its cinema must be active when the Cinema model is populated.
-- Start time must be in the future and end time must be later.
+- Start time must be in the future and end time must be later. Showtimes that have already started cannot be edited.
 - Runtime must match the movie's `duration` in minutes.
-- Ticket price must be greater than zero.
+- Ticket price must be a finite positive number (booleans, blanks, and non-positive values are rejected).
+- ObjectId path/query/body parameters must be strict 24-character hex strings.
 - For the same hall, an existing non-cancelled showtime conflicts when `existing.startTime < proposed.endTime && existing.endTime > proposed.startTime`.
 - Adjacent screenings are permitted.
 - A hall-specific schedule-lock document is incremented inside the MongoDB transaction before overlap checking. MongoDB must run as a replica set (as in the project Docker setup).
@@ -98,11 +99,12 @@ This branch includes a small JWT adapter so admin endpoints can be exercised bef
 Run from `backend/`:
 
 ```bash
-npm test
+npx mocha tests/unit/showtimeValidation.test.js tests/integration/showtimeAuth.test.js
 ```
 
 Run from `frontend/`:
 
 ```bash
+node --test tests/unit/showtimeFormat.test.js tests/unit/showtimeService.test.js
 npm run build
 ```

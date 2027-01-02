@@ -93,13 +93,20 @@ function ShowtimeManagement() {
     useEffect(() => { load(); }, [load]);
 
     useEffect(() => {
+        const handleConnect = () => {
+            socket.emit("showtimes:subscribe");
+        };
         const handleUpdate = () => { load(); };
+
         if (!socket.connected) socket.connect();
-        socket.emit("showtimes:subscribe");
+        else handleConnect();
+
+        socket.on("connect", handleConnect);
         socket.on("showtime:updated", handleUpdate);
 
         return () => {
             socket.emit("showtimes:unsubscribe");
+            socket.off("connect", handleConnect);
             socket.off("showtime:updated", handleUpdate);
         };
     }, [load]);
@@ -130,6 +137,7 @@ function ShowtimeManagement() {
         setEditing(null);
         setForm(emptyForm);
         setError("");
+        setNotice("");
         setModalOpen(true);
     };
 
@@ -143,6 +151,7 @@ function ShowtimeManagement() {
             ticketPrice: String(item.ticketPrice)
         });
         setError("");
+        setNotice("");
         setModalOpen(true);
     };
 
@@ -155,12 +164,14 @@ function ShowtimeManagement() {
             ticketPrice: String(item.ticketPrice)
         });
         setError("");
+        setNotice("");
         setModalOpen(true);
     };
 
     const openBulk = () => {
         setBulkForm(emptyBulkForm);
         setError("");
+        setNotice("");
         setBulkModalOpen(true);
     };
 
@@ -171,10 +182,11 @@ function ShowtimeManagement() {
         try {
             const startTime = sriLankaInputToIso(form.startTime);
             const duration = Number(selectedMovie?.duration || editing?.movieId?.duration);
-            const endTime = editing
-                ? new Date(new Date(startTime).getTime() + duration * 60000).toISOString()
-                : calculatedEnd?.toISOString();
-            if (!endTime || !Number.isFinite(new Date(endTime).getTime())) {
+            if (!Number.isFinite(duration) || duration <= 0) {
+                throw new Error("Choose a movie with a valid runtime.");
+            }
+            const endTime = new Date(new Date(startTime).getTime() + duration * 60000).toISOString();
+            if (!Number.isFinite(new Date(endTime).getTime())) {
                 throw new Error("Choose a movie with a valid runtime.");
             }
             const payload = {

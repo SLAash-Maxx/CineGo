@@ -22,21 +22,25 @@ function ShowtimeBrowser() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    const loadShowtimes = useCallback(async ({ silent = false } = {}) => {
+    const loadShowtimes = useCallback(async ({ silent = false, signal } = {}) => {
         if (!silent) setLoading(true);
         try {
-            const data = await fetchShowtimes();
+            const data = await fetchShowtimes({}, { signal });
+            if (signal?.aborted) return;
             setItems(data);
             setError("");
         } catch (err) {
+            if (signal?.aborted || err?.code === "ERR_CANCELED" || err?.name === "CanceledError") return;
             setError(err.response?.data?.message || "Showtimes are temporarily unavailable.");
         } finally {
-            if (!silent) setLoading(false);
+            if (!silent && !signal?.aborted) setLoading(false);
         }
     }, []);
 
     useEffect(() => {
-        loadShowtimes();
+        const controller = new AbortController();
+        loadShowtimes({ signal: controller.signal });
+        return () => controller.abort();
     }, [loadShowtimes]);
 
     useEffect(() => {
@@ -90,6 +94,18 @@ function ShowtimeBrowser() {
     const screenTypes = useMemo(() => [...new Set(
         items.map((item) => item.hallId?.screenType).filter(Boolean)
     )].sort(), [items]);
+
+    useEffect(() => {
+        if (date && dateCounts.length > 0 && !dateCounts.some(([dayKey]) => dayKey === date)) {
+            setDate("");
+        }
+    }, [date, dateCounts]);
+
+    useEffect(() => {
+        if (hallId && !halls.some((hall) => hall._id === hallId)) {
+            setHallId("");
+        }
+    }, [hallId, halls]);
 
     const hasActiveFilters = Boolean(date || movieSearch || cinemaId || hallId || language || screenType || sortBy !== "startTime");
 

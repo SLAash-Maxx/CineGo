@@ -65,10 +65,33 @@ export function toLocalDateTimeInput(value) {
     return `${part.year}-${part.month}-${part.day}T${part.hour}:${part.minute}`;
 }
 
+const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const LOCAL_DATETIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
+
+function isValidDateKey(dateKey) {
+    if (typeof dateKey !== "string" || !DATE_KEY_PATTERN.test(dateKey)) return false;
+    const [year, month, day] = dateKey.split("-").map(Number);
+    const check = new Date(Date.UTC(year, month - 1, day));
+    return (
+        check.getUTCFullYear() === year &&
+        check.getUTCMonth() === month - 1 &&
+        check.getUTCDate() === day
+    );
+}
+
+function parseSriLankaLocalDateTime(value) {
+    if (typeof value !== "string" || !LOCAL_DATETIME_PATTERN.test(value)) return null;
+    const datePart = value.slice(0, 10);
+    if (!isValidDateKey(datePart)) return null;
+    const normalized = value.length === 16 ? `${value}:00` : value;
+    const date = new Date(`${normalized}+05:30`);
+    return Number.isNaN(date.getTime()) ? null : date;
+}
+
 export function sriLankaInputToIso(value) {
     if (!value) return "";
-    const date = new Date(`${value}:00+05:30`);
-    if (Number.isNaN(date.getTime())) {
+    const date = parseSriLankaLocalDateTime(value);
+    if (!date) {
         throw new Error("Please enter a valid Sri Lankan date and time.");
     }
     return date.toISOString();
@@ -76,15 +99,16 @@ export function sriLankaInputToIso(value) {
 
 export function shiftLocalDateTimeByDays(localDateTimeValue, days = 1) {
     if (!localDateTimeValue) return "";
-    const date = new Date(`${localDateTimeValue}:00+05:30`);
-    if (Number.isNaN(date.getTime())) return "";
+    const date = parseSriLankaLocalDateTime(localDateTimeValue);
+    if (!date) return "";
     const shifted = new Date(date.getTime() + days * 24 * 60 * 60 * 1000);
     return toLocalDateTimeInput(shifted);
 }
 
 export function expandDateRange(startDateKey, endDateKey, maxDays = 14) {
-    if (!startDateKey) return [];
+    if (!isValidDateKey(startDateKey)) return [];
     const endKey = endDateKey || startDateKey;
+    if (!isValidDateKey(endKey)) return [];
     const start = parseSafeDate(`${startDateKey}T00:00:00+05:30`);
     const end = parseSafeDate(`${endKey}T00:00:00+05:30`);
     if (!start || !end || end < start) return [];
