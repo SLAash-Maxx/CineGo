@@ -292,6 +292,13 @@ const createBookingService = ({
 
     const booking = await getBookingById(user, bookingId);
 
+    if (booking.checkInStatus === "checked_in") {
+        throw new BookingError(
+            "Checked-in bookings cannot be cancelled",
+            409
+        );
+    }
+
     if (booking.bookingStatus === "cancelled") {
         throw new BookingError(
             "Booking is already cancelled",

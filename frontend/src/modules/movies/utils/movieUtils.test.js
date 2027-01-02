@@ -289,3 +289,144 @@ describe("Movie Utilities - Catalog Filtering, Sorting & Related Movies", () => 
         );
     });
 });
+
+describe("Movie Utilities - Edge Cases & Boundary Validation", () => {
+    it("handles non-string inputs safely in parseGenres and getTitleInitials", () => {
+        assert.deepEqual(parseGenres(null), []);
+        assert.deepEqual(parseGenres(undefined), []);
+        assert.deepEqual(parseGenres(123), []);
+
+        assert.equal(getTitleInitials(null), "CG");
+        assert.equal(getTitleInitials(42), "CG");
+        assert.equal(getTitleInitials("Avatar: Fire and Ash"), "AF");
+    });
+
+    it("handles whitespace, non-string values, and spoofed YouTube domains", () => {
+        assert.equal(
+            isValidHttpUrl("  https://image.tmdb.org/t/p/w500/poster.jpg  "),
+            true
+        );
+        assert.equal(isValidHttpUrl(null), false);
+        assert.equal(isValidHttpUrl(null, { allowEmpty: true }), true);
+
+        assert.equal(
+            isYouTubeUrl("https://m.youtube.com/watch?v=dQw4w9WgXcQ"),
+            true
+        );
+        assert.equal(
+            isYouTubeUrl("https://evil-youtube.com/watch?v=dQw4w9WgXcQ"),
+            false
+        );
+        assert.equal(getYouTubeEmbedUrl("https://www.youtube.com/watch"), null);
+        assert.equal(
+            getYouTubeEmbedUrl("https://www.youtube.com/channel/UC1234567890"),
+            null
+        );
+    });
+
+    it("accepts exact upper/lower form boundary values and trims blank optional URLs", () => {
+        const minValid = validateMovieForm({
+            title: "A".repeat(200),
+            description: "B".repeat(2000),
+            genreText: "Sci-Fi",
+            duration: "1",
+            language: "C".repeat(100),
+            releaseDate: "2027-05-01",
+            posterUrl: "   ",
+            trailerUrl: "   ",
+            status: ""
+        });
+
+        assert.deepEqual(minValid.fieldErrors, {});
+        assert.equal(minValid.payload.duration, 1);
+        assert.equal(minValid.payload.posterUrl, "");
+        assert.equal(minValid.payload.trailerUrl, "");
+        assert.equal(minValid.payload.status, "coming_soon");
+
+        const maxValid = validateMovieForm({
+            title: "Epic Film",
+            description: "Valid boundary duration.",
+            genreText: "Drama",
+            duration: "600",
+            language: "English",
+            releaseDate: "2027-05-01"
+        });
+        assert.deepEqual(maxValid.fieldErrors, {});
+        assert.equal(maxValid.payload.duration, 600);
+
+        const invalidDurations = validateMovieForm({
+            title: "Zero Duration",
+            description: "Invalid duration test",
+            genreText: "Action",
+            duration: "0",
+            language: "English",
+            releaseDate: "2027-05-01"
+        });
+        assert.ok(invalidDurations.fieldErrors.duration);
+    });
+
+    it("maps incomplete movie records safely including zero duration", () => {
+        const mapped = mapMovieToFormValues({
+            title: "Draft Movie",
+            genre: "not-an-array",
+            duration: 0
+        });
+
+        assert.equal(mapped.genreText, "");
+        assert.equal(mapped.duration, "0");
+        assert.equal(mapped.status, "coming_soon");
+    });
+
+    it("handles null or malformed inputs in genre, language, and catalog helpers", () => {
+        assert.deepEqual(extractUniqueGenres(null, ["Action"]), ["Action"]);
+        assert.deepEqual(
+            extractUniqueGenres([{ genre: ["  Drama  ", "", null, 123] }], []),
+            ["Drama"]
+        );
+
+        assert.deepEqual(extractUniqueLanguages(null, ["English"]), ["English"]);
+        assert.deepEqual(
+            extractUniqueLanguages(
+                [{ language: "  " }, { language: "Tamil " }, { language: null }],
+                []
+            ),
+            ["Tamil"]
+        );
+
+        assert.deepEqual(filterAndSortMovies(null), []);
+        const withInvalidDates = filterAndSortMovies(
+            [
+                { _id: "invalid", releaseDate: "not-a-date", language: "Sinhala" },
+                { _id: "valid", releaseDate: "2026-06-01", language: "Sinhala" }
+            ],
+            { language: "  SINHALA  ", sortBy: "unknown_sort" }
+        );
+        assert.deepEqual(
+            withInvalidDates.map((m) => m._id),
+            ["valid", "invalid"]
+        );
+    });
+
+    it("ranks related movies case-insensitively with status bonus and handles invalid inputs", () => {
+        assert.deepEqual(pickRelatedMovies(null, []), []);
+        assert.deepEqual(pickRelatedMovies({ _id: "1" }, null), []);
+
+        const current = { _id: "10", genre: ["sci-fi"], status: "now_showing" };
+        const pool = [
+            { _id: "11", genre: ["Sci-Fi"], status: "coming_soon" },
+            { _id: "12", genre: ["Sci-Fi"], status: "now_showing" },
+            { _id: "13", genre: ["Drama"], status: "now_showing" }
+        ];
+
+        assert.deepEqual(
+            pickRelatedMovies(current, pool, 3).map((m) => m._id),
+            ["12", "11", "13"]
+        );
+    });
+
+    it("handles negative, non-numeric, and decimal durations in formatDuration", () => {
+        assert.equal(formatDuration(-15), "-");
+        assert.equal(formatDuration("abc"), "-");
+        assert.equal(formatDuration(90.6), "1h 31m");
+    });
+});

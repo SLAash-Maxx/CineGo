@@ -183,8 +183,45 @@ describe("Booking Cancellation and Update API", function () {
         );
     });
 
-    it("should reject already cancelled bookings", async function () {
+    for (const role of ["customer", "admin"]) {
+        it(`should reject checked-in cancellation by ${role}`, async function () {
+            booking.bookingStatus = "confirmed";
+            booking.paymentStatus = "paid";
+            booking.checkInStatus = "checked_in";
 
+            const originalBooking = { ...booking };
+
+            const response = await request(app)
+                .patch(`${endpoint}/cancel`)
+                .set("Authorization", `Bearer ${role}-token`);
+
+            assert.equal(response.status, 409);
+            assert.equal(response.body.success, false);
+            assert.match(
+                response.body.message,
+                /checked-in bookings cannot be cancelled/i
+            );
+
+            assert.deepEqual(booking, originalBooking);
+        });
+    }
+
+    it("should allow cancellation before ticket check-in", async function () {
+        booking.bookingStatus = "confirmed";
+        booking.paymentStatus = "paid";
+        booking.checkInStatus = "not_checked_in";
+
+        const response = await request(app)
+            .patch(`${endpoint}/cancel`)
+            .set("Authorization", "Bearer customer-token");
+
+        assert.equal(response.status, 200);
+        assert.equal(response.body.success, true);
+        assert.equal(booking.bookingStatus, "cancelled");
+        assert.equal(booking.paymentStatus, "refunded");
+        assert.equal(booking.checkInStatus, "not_checked_in");
+    });
+        it("should reject already cancelled bookings", async function () {
         booking.bookingStatus = "cancelled";
 
         const response = await request(app)

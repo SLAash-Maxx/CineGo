@@ -9,14 +9,22 @@ export function canConfirmAdminBooking(
         return false;
     }
 
-    const showtime = Date.parse(booking.startTime);
+    const startTime = Date.parse(booking.startTime);
+
+    const validExpiry =
+        booking.simulated === true ||
+        (
+            booking.simulated === false &&
+            Number.isFinite(Date.parse(booking.expiresAt)) &&
+            Date.parse(booking.expiresAt) > now
+        );
 
     return (
-        booking.simulated === true &&
+        validExpiry &&
         booking.bookingStatus === "pending" &&
         booking.paymentStatus === "pending" &&
-        Number.isFinite(showtime) &&
-        showtime > now
+        Number.isFinite(startTime) &&
+        startTime > now
     );
 }
 
@@ -25,8 +33,13 @@ export function canCancelAdminBooking(
     now = Date.now()
 ) {
     return (
-        booking?.simulated === true &&
+        !!booking &&
+        (
+            booking.simulated === true ||
+            booking.simulated === false
+        ) &&
         !booking.deletedAt &&
+        booking.checkInStatus !== "checked_in" &&
         canCancelBooking(booking, now)
     );
 }
@@ -37,7 +50,10 @@ export function canDeleteAdminBooking(booking) {
     }
 
     return (
-        booking.simulated === true &&
+        (
+            booking.simulated === true ||
+            booking.simulated === false
+        ) &&
         booking.bookingStatus === "cancelled" &&
         ["pending", "failed", "refunded"].includes(
             booking.paymentStatus
@@ -49,7 +65,7 @@ export function confirmDemoBooking(
     booking,
     now = Date.now()
 ) {
-    if (!canConfirmAdminBooking(booking, now)) {
+    if (booking?.simulated !== true || !canConfirmAdminBooking(booking, now)) {
         throw new Error(
             "This booking cannot be confirmed."
         );
@@ -70,7 +86,7 @@ export function softDeleteDemoBooking(
     booking,
     now = Date.now()
 ) {
-    if (!canDeleteAdminBooking(booking)) {
+    if (booking?.simulated !== true || !canDeleteAdminBooking(booking)) {
         throw new Error(
             "This booking cannot be deleted."
         );
