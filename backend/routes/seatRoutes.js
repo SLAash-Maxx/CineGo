@@ -20,6 +20,8 @@ const {
     requireRole
 } = require("../middleware/auth");
 
+const { getActiveSeatHold } = require("../controllers/activeSeatHold");
+
 const router = express.Router();
 
 // Public routes
@@ -31,6 +33,8 @@ router.get(
 );
 
 // Protected customer reservation routes
+router.get("/hold/:showtimeId", requireAuth, getActiveSeatHold);
+
 router.post(
     "/hold",
     requireAuth,

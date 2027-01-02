@@ -24,7 +24,7 @@ async function wait(label,fn){
 }
 async function run(){
  const mode=process.argv[2];
- assert.ok(['payment','expiry','cancellation'].includes(mode),'Use run.cjs');
+ assert.ok(['payment','expiry','cancellation','responsive','hold-refresh'].includes(mode),'Use run.cjs');
  log('Evidence',out);
  docker('network','create',prefix);network=true;
  const mongo=start('mongodb','mongo:8.0','mongod','--replSet','rs0','--bind_ip_all');
@@ -60,10 +60,21 @@ async function run(){
  const a=await session('A'),b=await session('B');
  const url=base+'/seats/'+id;
  const seat=(p,state)=>p.locator('button.cs-seat-'+state+'[aria-label^="A1,"]');
- async function open(p){
+ async function open(p, authenticated=false){
   await p.goto(url);
-  await seat(p,'available').waitFor();
-  assert.equal(await p.locator('button.cs-seat').count(),12)
+
+  if(authenticated){
+   await p.getByRole('button',{name:/^Logout\b/i}).waitFor({timeout:20000});
+  }
+
+  // Authentication can remount the seat page while availability is loading.
+  await p.waitForFunction(()=>{
+   const chair=document.querySelector('button.cs-seat-available[aria-label^="A1,"]');
+   return document.querySelectorAll('button.cs-seat').length===12 && chair && !chair.disabled;
+  },null,{timeout:20000});
+ }
+ if(mode==='responsive'){
+  return require('./responsive.cjs')({a,b,open,seat,login,base,log,out});
  }
  await Promise.all([open(a),open(b)]);
  await seat(a,'available').click();await seat(a,'selected').waitFor();
@@ -78,12 +89,15 @@ async function run(){
    return r.json()
   };
   await post('register',{name:'Customer '+name,email,password});
+  if(mode==='responsive' && name==='admin'){
+   // Promote only the account created inside this disposable database.
+   assert.equal(query("db.users.updateOne({email:'day20admin@example.com',role:'customer'},{$set:{role:'admin'}}).modifiedCount"),'1');
+  }
   const res=await post('login',{email,password});
   const token=res.data?.token||res.token||res.data?.accessToken;
   assert.ok(token,'No login token');
   await p.evaluate(t=>localStorage.setItem('cinego_token',t),token);
-  await open(p);
-  await p.waitForTimeout(600);
+  await open(p,true);
  }
  await login(a,'a');await login(b,'b');
  log('PASS registered and logged in via API');
@@ -97,6 +111,7 @@ async function run(){
  await seat(b,'held').waitFor();assert.ok(await seat(b,'held').isDisabled());
  log('PASS A held A1 and B saw it disabled without reload');
  await b.screenshot({path:path.join(out,'B-held.png')});
+ if(mode==='hold-refresh') return require('./holdRefresh.cjs')({a,b,query,id,base,log,out,seat,change});
  await change(a,'release','.seat-release-button');
  await seat(b,'available').waitFor();
  log('PASS B saw release without reload');

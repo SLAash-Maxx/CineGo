@@ -33,6 +33,7 @@
 }
 
 .seat-layout-chair {
+    position: relative;
     width: 56px;
     height: 58px;
     flex-shrink: 0;
@@ -92,4 +93,55 @@ button.seat-layout-chair:hover {
 button.seat-layout-chair:focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 4px;
+}
+
+/* Responsive seat grid improvements */
+
+@media (max-width: 600px) {
+
+    .seat-grid-scroll {
+        padding: 20px 6px;
+        scroll-padding-inline: 6px;
+        overscroll-behavior-x: contain;
+        scrollbar-color: #4b5563 transparent;
+    }
+
+    .seat-layout-grid {
+        gap: 12px;
+    }
+
+    .seat-layout-row {
+        gap: 8px;
+    }
+
+    .seat-layout-row-label {
+        width: 20px;
+        font-size: 12px;
+    }
+
+    .seat-layout-row-seats {
+        gap: 6px;
+    }
+
+    .seat-layout-chair {
+        width: 44px;
+        height: 48px;
+        font-size: 11px;
+        gap: 2px;
+    }
+
+    .seat-layout-chair svg {
+        width: 21px;
+        height: 21px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    button.seat-layout-chair {
+        transition: none;
+    }
+
+    button.seat-layout-chair:hover {
+        transform: none;
+    }
 }

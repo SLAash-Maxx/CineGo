@@ -2,9 +2,11 @@ import {
     useEffect,
     useState,
     useCallback,
+    useContext,
     useRef
 } from "react";
 
+import { AuthContext } from "../../../context/authContext";
 import SeatHoldPanel from "../components/SeatHoldPanel";
 import { buildSeatCheckoutState } from "../utils/seatCheckout.js";
 
@@ -111,6 +113,8 @@ function formatShowTime(value) {
 }
 
 function SeatSelection() {
+    const { token, user } = useContext(AuthContext);
+    const owner = token && user ? String(user.id ?? user._id ?? "signed-in") : null;
     const { showtimeId: routeId } = useParams();
     const [searchParams] = useSearchParams();
     const location = useLocation();
@@ -152,13 +156,14 @@ function SeatSelection() {
 
     return (
         <SeatSelectionContent
-            key={showtimeId}
+            key={JSON.stringify([showtimeId, owner])}
+            recoverHold={Boolean(owner)}
             showtimeId={showtimeId.toLowerCase()}
         />
     );
 }
 
-function SeatSelectionContent({ showtimeId }) {
+function SeatSelectionContent({ showtimeId, recoverHold }) {
     const navigate = useNavigate();
 
     const [checkoutError, setCheckoutError] = useState("");
@@ -818,6 +823,7 @@ function SeatSelectionContent({ showtimeId }) {
                     )}
 
                     <SeatHoldPanel
+                        recoverHold={recoverHold}
                         showtimeId={showtimeId}
                         selectedIds={selectedIds}
                         disabled={!ready || !hasPrice}
