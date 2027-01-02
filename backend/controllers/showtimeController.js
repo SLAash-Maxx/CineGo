@@ -99,6 +99,13 @@ async function listShowtimes(req, res, additionalFilter = {}) {
             const Hall = mongoose.models.Hall;
             if (Hall) {
                 const cinemaHalls = await Hall.find({ cinemaId: req.query.cinemaId }).select("_id").lean();
+                if (cinemaHalls.length === 0) {
+                    return res.json({
+                        success: true,
+                        message: "Showtimes retrieved successfully.",
+                        data: []
+                    });
+                }
                 const cinemaHallIds = cinemaHalls.map((h) => String(h._id));
                 if (filter.hallId) {
                     if (!cinemaHallIds.includes(String(filter.hallId))) {
@@ -467,6 +474,9 @@ async function updateShowtime(req, res) {
         if (!current) return respondError(res, 404, "Showtime not found.");
         if (current.status === "cancelled" || current.status === "completed") {
             return respondError(res, 409, "Cancelled or completed showtimes cannot be edited.");
+        }
+        if (current.startTime <= new Date()) {
+            return respondError(res, 409, "Showtimes that have already started cannot be edited.");
         }
 
         const next = {
