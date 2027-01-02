@@ -193,3 +193,112 @@ test("rejects repeated soft deletion", () => {
         /cannot be deleted/
     );
 });
+
+const livePendingBooking = {
+    ...pendingBooking,
+    simulated: false,
+    paymentSimulated: true,
+    expiresAt: new Date(now + 300000).toISOString()
+};
+
+test("allows confirmation of valid live pending booking", () => {
+    assert.equal(
+        canConfirmAdminBooking(livePendingBooking, now),
+        true
+    );
+});
+
+test("rejects confirmation of expired live booking", () => {
+    assert.equal(
+        canConfirmAdminBooking({
+            ...livePendingBooking,
+            expiresAt: new Date(now - 1000).toISOString()
+        }, now),
+        false
+    );
+});
+
+test("rejects confirmation at exact expiry time", () => {
+    assert.equal(
+        canConfirmAdminBooking({
+            ...livePendingBooking,
+            expiresAt: new Date(now).toISOString()
+        }, now),
+        false
+    );
+});
+
+test("rejects live confirmation with invalid expiry", () => {
+    assert.equal(
+        canConfirmAdminBooking({
+            ...livePendingBooking,
+            expiresAt: "invalid-date"
+        }, now),
+        false
+    );
+});
+
+test("allows cancellation of live pending booking", () => {
+    assert.equal(
+        canCancelAdminBooking(livePendingBooking, now),
+        true
+    );
+});
+
+test("allows cancellation of live confirmed booking", () => {
+    assert.equal(
+        canCancelAdminBooking({
+            ...confirmedBooking,
+            simulated: false
+        }, now),
+        true
+    );
+});
+
+test("rejects cancellation of checked-in booking", () => {
+    assert.equal(
+        canCancelAdminBooking({
+            ...confirmedBooking,
+            simulated: false,
+            checkInStatus: "checked_in"
+        }, now),
+        false
+    );
+});
+
+test("allows soft deletion of cancelled live booking", () => {
+    assert.equal(
+        canDeleteAdminBooking({
+            ...cancelledBooking,
+            simulated: false
+        }),
+        true
+    );
+});
+
+test("rejects deletion of confirmed live booking", () => {
+    assert.equal(
+        canDeleteAdminBooking({
+            ...confirmedBooking,
+            simulated: false
+        }),
+        false
+    );
+});
+
+test("prevents demo confirmation of live booking", () => {
+    assert.throws(
+        () => confirmDemoBooking(livePendingBooking, now),
+        /cannot be confirmed/
+    );
+});
+
+test("prevents demo deletion of live booking", () => {
+    assert.throws(
+        () => softDeleteDemoBooking({
+            ...cancelledBooking,
+            simulated: false
+        }, now),
+        /cannot be deleted/
+    );
+});

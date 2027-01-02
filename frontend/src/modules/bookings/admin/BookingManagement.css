@@ -435,3 +435,28 @@
     color: #9ca3af;
     background: rgba(156, 163, 175, 0.12);
 }
+
+/* Admin booking table scrollbar */
+.abm-table-wrapper {
+    scrollbar-width: thin;
+    scrollbar-color: #3d424e #161922;
+}
+
+.abm-table-wrapper::-webkit-scrollbar {
+    height: 6px;
+    width: 6px;
+}
+
+.abm-table-wrapper::-webkit-scrollbar-track {
+    background: #161922;
+    border-radius: 10px;
+}
+
+.abm-table-wrapper::-webkit-scrollbar-thumb {
+    background: #3d424e;
+    border-radius: 10px;
+}
+
+.abm-table-wrapper::-webkit-scrollbar-thumb:hover {
+    background: #E50914;
+}
