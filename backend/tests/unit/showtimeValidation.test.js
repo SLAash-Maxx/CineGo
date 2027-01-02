@@ -3,7 +3,8 @@ const {
     validateBulkShowtimePayload,
     parseSriLankaDateRange,
     findInternalOverlaps,
-    hasOverlap
+    hasOverlap,
+    isObjectId
 } = require("../../utils/showtimeValidation");
 
 describe("Showtime validation", function () {
@@ -100,5 +101,28 @@ describe("Showtime validation", function () {
             { startTime: new Date("2030-01-10T12:00:00Z"), endTime: new Date("2030-01-10T14:00:00Z") }
         ];
         expect(findInternalOverlaps(adjacent)).to.equal(null);
+    });
+
+    it("rejects 12-character arbitrary strings as ObjectIds", function () {
+        expect(isObjectId("507f1f77bcf86cd799439011")).to.equal(true);
+        expect(isObjectId("abcdefghijkl")).to.equal(false);
+        expect(isObjectId("not-an-id")).to.equal(false);
+        expect(isObjectId(null)).to.equal(false);
+    });
+
+    it("rejects boolean and null ticketPrice values", function () {
+        const boolErrors = validateShowtimePayload({ ticketPrice: true }, { partial: true });
+        expect(boolErrors).to.include("ticketPrice must be a positive number.");
+
+        const nullErrors = validateShowtimePayload({ ticketPrice: null }, { partial: true });
+        expect(nullErrors).to.include("ticketPrice must be a positive number.");
+
+        const bulkBoolErrors = validateBulkShowtimePayload({
+            movieId: "507f1f77bcf86cd799439011",
+            hallId: "507f1f77bcf86cd799439012",
+            ticketPrice: true,
+            startTimes: ["2030-01-10T05:00:00.000Z"]
+        });
+        expect(bulkBoolErrors).to.include("ticketPrice must be a positive number.");
     });
 });

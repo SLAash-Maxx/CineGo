@@ -59,4 +59,32 @@ describe("Showtime API access and query validation", function () {
         const badCinema = await request(app).get("/api/showtimes?cinemaId=not-an-id");
         expect(badCinema.status).to.equal(400);
     });
+
+    it("rejects admin list, update, and cancel routes without a bearer token", async function () {
+        const adminList = await request(app).get("/api/showtimes?admin=true");
+        expect(adminList.status).to.equal(401);
+
+        const updateRes = await request(app)
+            .put("/api/showtimes/507f1f77bcf86cd799439011")
+            .send({ ticketPrice: 1600 });
+        expect(updateRes.status).to.equal(401);
+
+        const deleteRes = await request(app)
+            .delete("/api/showtimes/507f1f77bcf86cd799439011");
+        expect(deleteRes.status).to.equal(401);
+    });
+
+    it("rejects invalid path IDs and impossible calendar dates on public routes", async function () {
+        const badId = await request(app).get("/api/showtimes/abcdefghijkl");
+        expect(badId.status).to.equal(400);
+
+        const badMovieId = await request(app).get("/api/showtimes/movie/abcdefghijkl");
+        expect(badMovieId.status).to.equal(400);
+
+        const badHallId = await request(app).get("/api/showtimes/hall/abcdefghijkl");
+        expect(badHallId.status).to.equal(400);
+
+        const badDate = await request(app).get("/api/showtimes?date=2030-02-30");
+        expect(badDate.status).to.equal(400);
+    });
 });
